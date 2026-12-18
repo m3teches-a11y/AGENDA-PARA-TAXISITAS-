@@ -730,7 +730,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
-    {v:"v18",d:"18/12/2026",t:["Sem viagens fixas: cada viagem é de um dia só, para evitar confusão","Viagens fixas que já existiam continuam aparecendo e podem ser paradas"]},
+    {v:"v19",d:"18/12/2026",t:["Botão “Ver viagens fixas” removido"]},
+    {v:"v18",d:"18/12/2026",t:["Sem viagens fixas: cada viagem é de um dia só, para evitar confusão","Viagens fixas que já existiam continuam na agenda e podem ser paradas pelo botão “Não vai / Parar” da própria viagem"]},
     {v:"v17",d:"18/12/2026",t:["Viagem cheia continua aparecendo, com a marca CHEIA e todas as vagas listadas","Em “Agendar cliente”, também aparecem as viagens e vagas dos outros usuários que você tem acesso"]},
     {v:"v16",d:"18/12/2026",t:["Botão “Agendar cliente”: escolhe a data, vê as viagens e vagas livres do dia e já ocupa a vaga"]},
     {v:"v15",d:"18/12/2026",t:["Mensagens de WhatsApp mais organizadas: lista de passageiros e agenda dos 7 dias, separadas por dia, viagem e passageiro"]},
@@ -1232,7 +1233,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     function render(){
       chrome();
       const nf0=state.viagens.filter(t=>isFixa(t)&&(!t.fim||t.fim>=today())).length;
-      $("#fixasBtn").textContent=nf0?"Ver viagens fixas ("+nf0+")":"Ver viagens fixas"; $("#fixasBtn").hidden=!nf0; $("#mFixas").hidden=!nf0;
+      $("#fixasBtn").textContent=nf0?"Ver viagens fixas ("+nf0+")":"Ver viagens fixas"; $("#fixasBtn").hidden=true; $("#mFixas").hidden=true;
       if(view==="semana"){ renderSemana(); return; }
       if(view==="mes"){ renderMes(); return; }
       renderWeek();
@@ -1245,7 +1246,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       if(tot) sum+=" · "+fmtMoney(tot);
       $("#summary").textContent=sum;
       const nf=state.viagens.filter(t=>isFixa(t)&&(!t.fim||t.fim>=today())).length;
-      $("#fixasBtn").textContent=nf?"Ver viagens fixas ("+nf+")":"Ver viagens fixas"; $("#fixasBtn").hidden=!nf; $("#mFixas").hidden=!nf;
+      $("#fixasBtn").textContent=nf?"Ver viagens fixas ("+nf+")":"Ver viagens fixas"; $("#fixasBtn").hidden=true; $("#mFixas").hidden=true;
 
       const list=$("#list"); list.textContent="";
       if(!trips.length){

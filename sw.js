@@ -1,5 +1,5 @@
 // Guarda o "esqueleto" do app para abrir rápido. Os dados da agenda sempre vêm da internet.
-const CACHE = "agenda-taxi-v18";
+const CACHE = "agenda-taxi-v19";
 const ARQUIVOS = ["./", "index.html", "supabase.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "logo.png"];
 
 self.addEventListener("install", e => {
