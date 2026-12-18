@@ -1,0 +1,846 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Agenda do Táxi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+/* Layout: semana no topo; cada viagem é um cartão com o carro desenhado (motorista + vagas); tocar na vaga abre o passageiro */
+:root{
+  --bg:#EEF0EC; --surface:#FFFFFF; --fg:#15171C; --muted:#5A5F66; --line:#D5D8D2;
+  --taxi:#F5B800; --taxi-ink:#15171C; --ok:#1E7A46; --ok-bg:#E2F2E8; --danger:#B42318; --danger-bg:#FCE7E5;
+  --wa:#128C4A; --note:#FFF5D1; --fixa:#1D4ED8; --fixa-bg:#E3EAFD; --seat:#F6F7F4;
+  --f-body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-num:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101215; --surface:#1B1E23; --fg:#F2F2EE; --muted:#A7ABB2; --line:#33373E;
+  --taxi:#F5B800; --taxi-ink:#15171C; --ok:#5CCB8A; --ok-bg:#16301F; --danger:#FF8A7E; --danger-bg:#3A1A17;
+  --wa:#4FD08A; --note:#3A3216; --fixa:#8FB0FF; --fixa-bg:#1C2747; --seat:#23272D; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#101215; --surface:#1B1E23; --fg:#F2F2EE; --muted:#A7ABB2; --line:#33373E;
+  --taxi:#F5B800; --taxi-ink:#15171C; --ok:#5CCB8A; --ok-bg:#16301F; --danger:#FF8A7E; --danger-bg:#3A1A17;
+  --wa:#4FD08A; --note:#3A3216; --fixa:#8FB0FF; --fixa-bg:#1C2747; --seat:#23272D; color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:19px;line-height:1.4;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 120px}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--taxi);outline-offset:2px}
+
+header.top{padding-top:16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.checker{width:28px;height:14px;border-radius:2px;background:conic-gradient(var(--fg) 25%,var(--taxi) 0 50%,var(--fg) 0 75%,var(--taxi) 0) 0 0/14px 14px}
+
+/* semana */
+.cal{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.calhead{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:6px}
+.calhead .month{text-align:center;font-weight:700;font-size:20px;text-transform:capitalize}
+.arrow{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-size:26px;font-weight:700;line-height:1}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.day{border:0;background:transparent;border-radius:12px;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.day .wd{font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.day .dn{font-family:var(--f-num);font-weight:700;font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+.day .ct{min-height:22px;border-radius:11px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.day .ct.has{background:var(--taxi);color:var(--taxi-ink)}
+.day .ct.full{background:var(--ok);color:#fff}
+.day.today .dn{text-decoration:underline;text-decoration-color:var(--taxi);text-decoration-thickness:4px;text-underline-offset:4px}
+.day[aria-pressed="true"]{background:var(--fg)}
+.day[aria-pressed="true"] .wd,.day[aria-pressed="true"] .dn{color:var(--bg)}
+.day.past:not([aria-pressed="true"]) .dn{color:var(--muted)}
+.callegend{margin:0;text-align:center;font-size:14px;color:var(--muted)}
+.todayBtn{align-self:center;border:0;background:transparent;font-weight:700;font-size:17px;color:var(--fixa);padding:4px 10px;text-decoration:underline}
+
+.dayhead{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.dayhead h1{margin:0;font-size:26px;line-height:1.2;text-wrap:balance}
+.summary{color:var(--muted);font-size:17px}
+
+.banner{background:var(--note);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.banner p{margin:0}
+
+.list{display:flex;flex-direction:column;gap:14px}
+
+/* viagem */
+.trip{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.trip.next{border:3px solid var(--taxi)}
+.thead{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:center}
+.hour{font-family:var(--f-num);font-weight:700;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
+.rtitle{font-weight:700;font-size:22px;line-height:1.2;overflow-wrap:anywhere;min-width:0}
+.tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:2px 7px}
+.tag.ex{background:var(--note);color:var(--fg);border:1px solid var(--line)}
+.tag.nx{background:var(--taxi);color:var(--taxi-ink)}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}
+.tag.fx{background:var(--fixa-bg);color:var(--fixa)}
+.tag.free{background:var(--seat);color:var(--fg);border:1px solid var(--line)}
+.tag.full{background:var(--ok);color:#fff}
+
+.car{border:2px solid var(--line);border-radius:28px 28px 16px 16px;padding:12px 10px 10px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.carrow{display:grid;gap:8px}
+.seat{border:2px solid var(--line);background:var(--surface);border-radius:14px;min-height:84px;padding:8px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-width:0}
+.seat .sn{font-family:var(--f-num);font-weight:700;font-size:20px;line-height:1;background:var(--fg);color:var(--bg);border-radius:8px;padding:2px 7px;font-variant-numeric:tabular-nums}
+.seat .pn{font-weight:700;font-size:18px;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.seat .ps{font-size:14px;color:var(--muted);font-weight:700}
+.seat .ps.pago{color:var(--ok)}
+.seat.free{border-style:dashed;background:transparent;color:var(--muted)}
+.seat.free .sn{background:transparent;color:var(--muted);border:2px solid var(--line)}
+.seat.free .pn{font-weight:700;color:var(--muted)}
+.seat.fixo{border-color:var(--fixa)}
+.seat.driver{border-style:solid;background:transparent;color:var(--muted);align-items:center;justify-content:center;cursor:default}
+.seat.driver svg{width:30px;height:30px}
+
+.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-weight:700;font-size:18px;text-decoration:none;color:var(--fg);padding:8px 10px;text-align:center}
+.btn.call{border-color:var(--fg)}
+.btn.wa{border-color:var(--wa);color:var(--wa)}
+.btn.okb{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.btn.del{color:var(--danger);border-color:var(--danger-bg)}
+.btn.primary{background:var(--taxi);border-color:var(--taxi);color:var(--taxi-ink)}
+.btn.dark{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.fixa{border-color:var(--fixa);color:var(--fixa)}
+.btn.wide{grid-column:1/-1}
+.btn svg{width:22px;height:22px;flex:none}
+.confirm{grid-column:1/-1;background:var(--danger-bg);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.confirm p{margin:0;font-weight:700}
+.confirm .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+.empty{background:var(--surface);border:2px dashed var(--line);border-radius:16px;padding:26px 18px;text-align:center;color:var(--muted)}
+.empty strong{display:block;color:var(--fg);font-size:21px;margin-bottom:4px}
+
+.foot{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.foot p{margin:0;color:var(--muted);font-size:16px}
+
+.fab{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  background:linear-gradient(to top,var(--bg) 70%,transparent);display:flex;justify-content:center;z-index:5}
+.fab button{width:100%;max-width:560px;min-height:66px;font-size:23px;border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+
+/* telas por cima */
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:20;overflow-y:auto;
+  padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet .inner{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.sheet h2{margin:6px 0 0;font-size:26px;line-height:1.2;overflow-wrap:anywhere}
+.sheet .sub{margin:-8px 0 0;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label,.field .lbl{font-weight:700;font-size:18px}
+.field .hint{font-weight:400;color:var(--muted);font-size:16px}
+.field input,.field textarea{width:100%;min-height:56px;border:2px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 14px;font-size:20px}
+.field textarea{min-height:84px;resize:vertical}
+.field input:focus,.field textarea:focus{border-color:var(--taxi);outline:none}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chips.two{grid-template-columns:1fr 1fr}
+.chips.one{grid-template-columns:1fr}
+.chips.six{grid-template-columns:repeat(6,1fr)}
+.chips.seven{grid-template-columns:repeat(7,1fr);gap:5px}
+.chips button{min-height:54px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-weight:700;font-size:18px;padding:4px 6px;min-width:0;overflow-wrap:anywhere}
+.chips.seven button{font-size:16px;min-height:58px;padding:0 2px}
+.chips.six button{font-family:var(--f-num);font-size:26px}
+.chips button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.chips.seven button[aria-pressed="true"]{background:var(--fixa);border-color:var(--fixa);color:#fff}
+.chips.pay button[data-v="1"][aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.inline{display:flex;gap:8px;align-items:stretch}
+.inline input{flex:1;min-width:0}
+.swap{flex:none;width:56px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-size:24px;font-weight:700}
+.timein{font-family:var(--f-num);font-size:34px !important;font-weight:700}
+.err{color:var(--danger);font-weight:700;margin:0}
+.formbtns{display:grid;grid-template-columns:1fr 2fr;gap:10px;position:sticky;bottom:0;background:var(--bg);padding-block:10px}
+.formbtns .btn{min-height:62px;font-size:21px}
+
+.pax{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.pax .big{font-size:26px;font-weight:700;overflow-wrap:anywhere}
+.pax dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px}
+.pax dt{font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:3px}
+.pax dd{margin:0;overflow-wrap:anywhere;min-width:0}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:12px 20px;border-radius:12px;font-weight:700;z-index:40;max-width:calc(100% - 32px);text-align:center}
+@media (prefers-reduced-motion:no-preference){.toast{animation:pop .2s ease-out}@keyframes pop{from{opacity:0;transform:translate(-50%,8px)}}}
+@media (max-width:360px){.day .dn{font-size:25px}.day .wd{font-size:12px}.day .ct{font-size:12px}.chips.seven button{font-size:14px}.seat .pn{font-size:16px}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="checker" aria-hidden="true"></span>Agenda do Táxi</div>
+  </header>
+
+  <section class="cal" aria-label="Agenda da semana">
+    <div class="calhead">
+      <button class="arrow" id="prevWeek" type="button" aria-label="Semana anterior">‹</button>
+      <div class="month" id="monthLabel"></div>
+      <button class="arrow" id="nextWeek" type="button" aria-label="Próxima semana">›</button>
+    </div>
+    <div class="week" id="week"></div>
+    <p class="callegend">Número embaixo do dia: vagas ocupadas / vagas no total</p>
+    <button class="todayBtn" id="todayBtn" type="button" hidden>Voltar para hoje</button>
+  </section>
+
+  <div class="banner" id="exBanner" hidden>
+    <p><strong>As viagens e passageiros são exemplos</strong> para mostrar como funciona.</p>
+    <button class="btn dark" id="clearEx" type="button">Apagar exemplos e começar</button>
+  </div>
+  <div class="banner" id="storeWarn" hidden>
+    <p><strong>Atenção:</strong> este navegador não está guardando as anotações. Abra o link no Chrome normal (sem aba anônima).</p>
+  </div>
+
+  <div class="dayhead">
+    <h1 id="dayTitle">Hoje</h1>
+    <div class="summary" id="summary"></div>
+  </div>
+
+  <main id="list" class="list" aria-live="polite"></main>
+
+  <div class="foot">
+    <button class="btn fixa" id="fixasBtn" type="button">Ver viagens fixas</button>
+    <button class="btn wa" id="shareBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/></svg>
+      Mandar a agenda no WhatsApp
+    </button>
+    <p>Tudo fica guardado só neste celular. Mande a agenda no WhatsApp de vez em quando para ter uma cópia.</p>
+  </div>
+</div>
+
+<div class="fab"><button class="btn primary" id="newBtn" type="button">+ Nova viagem</button></div>
+
+<!-- Nova viagem / mudar viagem -->
+<section class="sheet" id="tripSheet" hidden aria-labelledby="tripTitle">
+  <form id="tripForm" class="inner" novalidate>
+    <h2 id="tripTitle">Nova viagem</h2>
+    <p class="sub" id="tripSub" hidden>A mudança vale para todas as semanas.</p>
+
+    <div class="field">
+      <span class="lbl" id="rotaLbl">Para onde?</span>
+      <div class="chips one" role="group" aria-labelledby="rotaLbl" id="routeChips"></div>
+    </div>
+    <div class="field">
+      <label for="t-de">Saindo de</label>
+      <div class="inline"><input id="t-de" autocomplete="off" placeholder="Ex.: Mutum"><button type="button" class="swap" id="swapBtn" aria-label="Trocar saída e destino">⇅</button></div>
+    </div>
+    <div class="field">
+      <label for="t-para">Indo para</label>
+      <input id="t-para" autocomplete="off" placeholder="Ex.: Vitória">
+    </div>
+
+    <div class="field">
+      <span class="lbl" id="repLbl">Essa viagem é</span>
+      <div class="chips two" role="group" aria-labelledby="repLbl">
+        <button type="button" id="r-uma" data-rep="uma" aria-pressed="true">Só uma vez</button>
+        <button type="button" id="r-fixa" data-rep="fixa" aria-pressed="false">Fixa, toda semana</button>
+      </div>
+    </div>
+
+    <div class="field" id="diaField">
+      <span class="lbl" id="diaLbl">Dia</span>
+      <div class="chips" role="group" aria-labelledby="diaLbl">
+        <button type="button" id="d-hoje" data-day="hoje" aria-pressed="true">Hoje</button>
+        <button type="button" id="d-amanha" data-day="amanha" aria-pressed="false">Amanhã</button>
+        <button type="button" id="d-outro" data-day="outro" aria-pressed="false">Outro dia</button>
+      </div>
+      <input id="t-data" type="date" hidden aria-label="Escolher a data">
+    </div>
+
+    <div class="field" id="semField" hidden>
+      <span class="lbl" id="semLbl">Em quais dias da semana? <span class="hint">(toque em todos)</span></span>
+      <div class="chips seven" role="group" aria-labelledby="semLbl" id="wdChips"></div>
+    </div>
+
+    <div class="field">
+      <label for="t-hora">Horário de saída</label>
+      <input id="t-hora" class="timein" type="time" value="05:00">
+    </div>
+
+    <div class="field">
+      <span class="lbl" id="vagLbl">Quantas vagas no carro?</span>
+      <div class="chips six" role="group" aria-labelledby="vagLbl" id="vagChips"></div>
+    </div>
+
+    <div class="field">
+      <label for="t-valor">Preço por vaga <span class="hint">(se tiver)</span></label>
+      <input id="t-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 120">
+    </div>
+
+    <p class="err" id="tripErr" hidden></p>
+    <div class="formbtns">
+      <button type="button" class="btn" id="tripCancel">Voltar</button>
+      <button type="submit" class="btn primary" id="tripSave">Salvar viagem</button>
+    </div>
+  </form>
+</section>
+
+<!-- Passageiro: formulário -->
+<section class="sheet" id="paxSheet" hidden aria-labelledby="paxTitle">
+  <form id="paxForm" class="inner" novalidate>
+    <h2 id="paxTitle">Vaga 1</h2>
+    <p class="sub" id="paxSub"></p>
+
+    <div class="field">
+      <label for="p-nome">Nome do passageiro <span class="hint">(clientes antigos aparecem ao digitar)</span></label>
+      <input id="p-nome" list="clientes" autocomplete="off" placeholder="Ex.: Dona Maria">
+      <datalist id="clientes"></datalist>
+    </div>
+    <div class="field">
+      <label for="p-tel">Telefone</label>
+      <input id="p-tel" type="tel" inputmode="tel" autocomplete="off" placeholder="(33) 99999-0000">
+    </div>
+    <div class="field">
+      <label for="p-busca">Buscar onde?</label>
+      <input id="p-busca" autocomplete="off" placeholder="Ex.: Rua das Flores, 120">
+    </div>
+    <div class="field">
+      <label for="p-deixa">Deixar onde?</label>
+      <input id="p-deixa" autocomplete="off" placeholder="Ex.: Hospital Santa Rita">
+    </div>
+    <div class="field">
+      <label for="p-valor">Valor</label>
+      <input id="p-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 120">
+    </div>
+    <div class="field">
+      <span class="lbl" id="pagLbl">Pagamento</span>
+      <div class="chips two pay" role="group" aria-labelledby="pagLbl">
+        <button type="button" id="pg-0" data-v="0" aria-pressed="true">Ainda não pagou</button>
+        <button type="button" id="pg-1" data-v="1" aria-pressed="false">Já pagou</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="p-obs">Observação <span class="hint">(mala, criança, etc.)</span></label>
+      <textarea id="p-obs" placeholder="Ex.: leva 2 malas"></textarea>
+    </div>
+    <div class="field" id="scopeField" hidden>
+      <span class="lbl" id="scLbl">Esse passageiro vai</span>
+      <div class="chips two" role="group" aria-labelledby="scLbl">
+        <button type="button" id="sc-dia" data-sc="dia" aria-pressed="true">Só neste dia</button>
+        <button type="button" id="sc-sempre" data-sc="sempre" aria-pressed="false">Toda semana nesta vaga</button>
+      </div>
+    </div>
+
+    <p class="err" id="paxErr" hidden></p>
+    <div class="formbtns">
+      <button type="button" class="btn" id="paxCancel">Voltar</button>
+      <button type="submit" class="btn primary" id="paxSave">Ocupar vaga</button>
+    </div>
+  </form>
+</section>
+
+<!-- Passageiro: detalhes -->
+<section class="sheet" id="seatSheet" hidden aria-labelledby="seatTitle">
+  <div class="inner">
+    <h2 id="seatTitle">Vaga 1</h2>
+    <p class="sub" id="seatSub"></p>
+    <div id="seatBody" class="list"></div>
+    <div class="formbtns" style="grid-template-columns:1fr">
+      <button type="button" class="btn" id="seatBack">Voltar</button>
+    </div>
+  </div>
+</section>
+
+<!-- Viagens fixas -->
+<section class="sheet" id="fixasSheet" hidden aria-labelledby="fixasTitle">
+  <div class="inner">
+    <h2 id="fixasTitle">Viagens fixas</h2>
+    <p class="sub">Aparecem sozinhas na agenda, toda semana, nos dias marcados.</p>
+    <div class="list" id="fixasList"></div>
+    <div class="formbtns">
+      <button type="button" class="btn" id="fixasBack">Voltar</button>
+      <button type="button" class="btn primary" id="fixasNew">+ Nova viagem fixa</button>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(function(){
+  const KEY = "agenda-taxi-v1";
+  const DIAS = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
+  const CURTO = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+  const ORDEM = [1,2,3,4,5,6,0];
+  const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  const $ = s => document.querySelector(s);
+
+  // ---------- datas e formatos ----------
+  function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+  function parse(s){ const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d,12); }
+  function shift(s,n){ const d=parse(s); d.setDate(d.getDate()+n); return iso(d); }
+  function today(){ const d=new Date(); d.setHours(12,0,0,0); return iso(d); }
+  function addDays(n){ return shift(today(),n); }
+  function wday(s){ return parse(s).getDay(); }
+  function mondayOf(s){ return shift(s, -((wday(s)+6)%7)); }
+  function ddmm(s){ const d=parse(s); return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0"); }
+  function longDate(s){ const d=parse(s); return DIAS[d.getDay()]+", "+d.getDate()+" de "+MESES[d.getMonth()]; }
+  function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+  function dayName(s){
+    if(s===addDays(0)) return "Hoje";
+    if(s===addDays(1)) return "Amanhã";
+    if(s===addDays(-1)) return "Ontem";
+    return cap(DIAS[wday(s)].replace("-feira",""))+", "+ddmm(s);
+  }
+  function daysText(arr){
+    const s=ORDEM.filter(d=>arr.includes(d));
+    if(s.length===7) return "Todos os dias";
+    if(s.length===5 && [1,2,3,4,5].every(d=>s.includes(d))) return "Segunda a sexta";
+    return s.map(d=>CURTO[d]).join(", ");
+  }
+  function money(v){ const n=Number(String(v||"").replace(/[^\d,.-]/g,"").replace(/\.(?=\d{3}\b)/g,"").replace(",", ".")); return isFinite(n)&&n>0?n:0; }
+  function fmtMoney(n){ return "R$ "+n.toLocaleString("pt-BR",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2}); }
+  function digits(s){ return String(s||"").replace(/\D/g,""); }
+  function waNumber(s){ let d=digits(s).replace(/^0+/,""); if(d.length===10||d.length===11) d="55"+d; return d; }
+  function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+  function routeName(t){ return (t.de||"?")+" → "+(t.para||"?"); }
+  function openLink(url){ const a=document.createElement("a"); a.href=url; a.target="_blank"; a.rel="noopener"; document.body.appendChild(a); a.click(); a.remove(); }
+
+  // ---------- armazenamento ----------
+  let storageOk = true;
+  function load(){ try{ const raw=localStorage.getItem(KEY); if(raw) return JSON.parse(raw); }catch(e){ storageOk=false; } return null; }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); storageOk=true; }catch(e){ storageOk=false; } $("#storeWarn").hidden = storageOk; }
+
+  function examples(){
+    const ida={id:uid(),ex:true,de:"Mutum",para:"Vitória",hora:"05:00",vagas:4,valor:"120",dias:[1,3,5],inicio:addDays(-14),fim:null,pula:{},
+      fixos:{1:{nome:"Seu Antônio",tel:"(33) 98888-0002",busca:"Rua São Paulo, 45",deixa:"Hospital Santa Rita",valor:"120",pago:false,obs:"Consulta toda semana"}}};
+    const volta={id:uid(),ex:true,de:"Vitória",para:"Mutum",hora:"15:00",vagas:4,valor:"120",dias:[1,3,5],inicio:addDays(-14),fim:null,pula:{},
+      fixos:{1:{nome:"Seu Antônio",tel:"(33) 98888-0002",busca:"Hospital Santa Rita",deixa:"Rua São Paulo, 45",valor:"120",pago:false,obs:""}}};
+    const part={id:uid(),ex:true,de:"Mutum",para:"Manhuaçu",hora:"09:15",vagas:1,valor:"",data:addDays(1)};
+    const ocup={};
+    // próximo dia (a partir de hoje) em que a ida acontece
+    let d=today(); for(let i=0;i<7;i++){ if(ida.dias.includes(wday(addDays(i)))){ d=addDays(i); break; } }
+    ocup[ida.id+"@"+d]={2:{nome:"Dona Maria",tel:"(33) 99999-0001",busca:"Centro, perto da igreja",deixa:"Rodoviária de Vitória",valor:"120",pago:true,obs:"Leva 1 mala"},
+                       3:{nome:"Juliana",tel:"(33) 97777-0003",busca:"Bairro Santa Cruz",deixa:"Praia do Canto",valor:"120",pago:false,obs:""}};
+    ocup[part.id+"@"+part.data]={1:{nome:"Carla",tel:"(33) 96666-0004",busca:"Centro, casa amarela",deixa:"Clínica São José",valor:"180",pago:false,obs:"Corrida particular"}};
+    return {v:3,viagens:[ida,volta,part],ocup};
+  }
+  // converte a versão anterior (corridas) para viagens
+  function migrate(s){
+    if(!s) return examples();
+    if(s.v===3) return s;
+    const hadEx=(s.rides||[]).some(r=>r.ex)||(s.fixas||[]).some(f=>f.ex);
+    const out={v:3,viagens:[],ocup:{}};
+    (s.rides||[]).filter(r=>!r.ex).forEach(r=>{
+      const t={id:r.id||uid(),de:r.de||"",para:r.para||"",hora:r.hora||"08:00",vagas:1,valor:r.valor||"",data:r.data};
+      out.viagens.push(t);
+      out.ocup[t.id+"@"+t.data]={1:{nome:r.nome||"",tel:r.tel||"",busca:r.de||"",deixa:r.para||"",valor:r.valor||"",pago:false,obs:r.obs||""}};
+    });
+    (s.fixas||[]).filter(f=>!f.ex).forEach(f=>{
+      out.viagens.push({id:f.id||uid(),de:f.de||"",para:f.para||"",hora:f.hora||"08:00",vagas:1,valor:f.valor||"",dias:f.dias||[],inicio:f.inicio||today(),fim:f.fim||null,pula:f.pula||{},
+        fixos:{1:{nome:f.nome||"",tel:f.tel||"",busca:f.de||"",deixa:f.para||"",valor:f.valor||"",pago:false,obs:f.obs||""}}});
+    });
+    if(hadEx && !out.viagens.length) return examples();
+    return out;
+  }
+  let state = migrate(load()); save();
+
+  // ---------- viagens de um dia ----------
+  function isFixa(t){ return Array.isArray(t.dias); }
+  function tripsOn(date){
+    const wd=wday(date);
+    return state.viagens.filter(t=>{
+      if(!isFixa(t)) return t.data===date;
+      if(!t.dias.includes(wd)) return false;
+      if(t.inicio && date<t.inicio) return false;
+      if(t.fim && date>t.fim) return false;
+      if(t.pula && t.pula[date]) return false;
+      return true;
+    }).sort((a,b)=>a.hora.localeCompare(b.hora));
+  }
+  function seatsOf(t,date){
+    const o=state.ocup[t.id+"@"+date]||{}; const out=[];
+    for(let n=1;n<=t.vagas;n++){
+      const own=o[n];
+      if(own===undefined){ const f=t.fixos&&t.fixos[n]; out.push({n,p:f||null,fixo:!!f}); }
+      else if(own && own.livre) out.push({n,p:null,fixo:false});
+      else out.push({n,p:own,fixo:false});
+    }
+    return out;
+  }
+  function getTrip(id){ return state.viagens.find(t=>t.id===id); }
+  function nowKey(){ const d=new Date(); return iso(d)+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+  function nextTripKey(){
+    const now=nowKey();
+    for(let i=0;i<14;i++){ const d=addDays(i); const t=tripsOn(d).find(t=>(d+" "+t.hora)>=now); if(t) return t.id+"@"+d; }
+    return null;
+  }
+  function stopFixa(t, fromDate){
+    const last=shift(fromDate,-1);
+    if(!t.inicio || last<t.inicio) deleteTrip(t); else t.fim=last;
+  }
+  function deleteTrip(t){
+    state.viagens=state.viagens.filter(x=>x.id!==t.id);
+    Object.keys(state.ocup).forEach(k=>{ if(k.startsWith(t.id+"@")) delete state.ocup[k]; });
+  }
+  function clients(){
+    const m=new Map();
+    const add=p=>{ if(p&&p.nome&&!p.livre) m.set(p.nome.trim().toLowerCase(),p); };
+    state.viagens.forEach(t=>{ if(t.fixos) Object.values(t.fixos).forEach(add); });
+    Object.keys(state.ocup).sort().forEach(k=>Object.values(state.ocup[k]).forEach(add));
+    return m;
+  }
+
+  // ---------- tela ----------
+  let selected=today(), weekStart=mondayOf(selected), confirmKey=null;
+  let cur=null; // {tripId, date, n}
+
+  function el(tag,cls,text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+  const ICON={
+    call:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>',
+    wa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>',
+    ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+    edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    wheel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10.5h6M14.5 10.5h6M12 14.5V21"/></svg>'
+  };
+  function btn(cls,label,fn,icon){ const b=el("button","btn "+cls); b.type="button"; if(icon) b.innerHTML=icon; b.appendChild(document.createTextNode(label)); b.onclick=fn; return b; }
+  function linkBtn(cls,label,href,icon){ const a=el("a","btn "+cls); a.href=href; if(href.startsWith("https://")){a.target="_blank";a.rel="noopener";} if(icon) a.innerHTML=icon; a.appendChild(document.createTextNode(label)); return a; }
+
+  function tripListText(t,date){
+    let s="🚕 *"+routeName(t)+"* – "+dayName(date)+" ("+ddmm(date)+") às "+t.hora+"\n";
+    seatsOf(t,date).forEach(({n,p})=>{
+      if(!p){ s+=n+". (livre)\n"; return; }
+      s+=n+". "+p.nome+(p.tel?" – "+p.tel:"")+(p.busca?" | buscar: "+p.busca:"")+(p.deixa?" | deixar: "+p.deixa:"");
+      const v=money(p.valor||t.valor); if(v) s+=" | "+fmtMoney(v)+(p.pago?" (pago)":" (falta pagar)");
+      if(p.obs) s+=" ("+p.obs+")";
+      s+="\n";
+    });
+    return s;
+  }
+
+  function tripCard(t,date,nk){
+    const key=t.id+"@"+date;
+    const seats=seatsOf(t,date);
+    const occ=seats.filter(s=>s.p).length;
+    const c=el("article","trip"+(key===nk?" next":""));
+    const h=el("div","thead");
+    h.appendChild(el("div","hour",t.hora));
+    h.appendChild(el("div","rtitle",routeName(t)));
+    const tags=el("div","tags");
+    if(key===nk) tags.appendChild(el("span","tag nx","Próxima"));
+    if(isFixa(t)) tags.appendChild(el("span","tag fx","Fixa · "+daysText(t.dias)));
+    tags.appendChild(occ===t.vagas ? el("span","tag full","Lotada") : el("span","tag free",(t.vagas-occ)+(t.vagas-occ===1?" vaga livre":" vagas livres")));
+    if(money(t.valor)) tags.appendChild(el("span","tag free",fmtMoney(money(t.valor))+" a vaga"));
+    if(t.ex) tags.appendChild(el("span","tag ex","Exemplo"));
+    h.appendChild(tags); c.appendChild(h);
+
+    // carro: motorista + vaga 1 na frente, demais atrás de 3 em 3
+    const car=el("div","car");
+    const rows=[]; rows.push([{driver:true}].concat(seats.slice(0,1)));
+    for(let i=1;i<seats.length;i+=3) rows.push(seats.slice(i,i+3));
+    rows.forEach((r,ri)=>{
+      const row=el("div","carrow"); row.style.gridTemplateColumns="repeat("+(ri===0?2:3)+",1fr)";
+      r.forEach(s=>{
+        if(s.driver){ const d=el("div","seat driver"); d.innerHTML=ICON.wheel; d.appendChild(el("span","ps","Motorista")); row.appendChild(d); return; }
+        const b=el("button","seat"+(s.p?"":" free")+(s.fixo?" fixo":"")); b.type="button";
+        b.appendChild(el("span","sn",String(s.n)));
+        if(s.p){
+          b.appendChild(el("span","pn",s.p.nome));
+          const v=money(s.p.valor||t.valor);
+          b.appendChild(el("span","ps"+(s.p.pago?" pago":""), s.fixo?"Fixo"+(s.p.pago?" · pago":""):(s.p.pago?"Pago": v?"Falta pagar":"")));
+          b.setAttribute("aria-label","Vaga "+s.n+": "+s.p.nome);
+          b.onclick=()=>openSeat(t.id,date,s.n);
+        } else {
+          b.appendChild(el("span","pn","+ Livre"));
+          b.setAttribute("aria-label","Vaga "+s.n+" livre, tocar para ocupar");
+          b.onclick=()=>openPax(t.id,date,s.n,false);
+        }
+        row.appendChild(b);
+      });
+      car.appendChild(row);
+    });
+    c.appendChild(car);
+
+    const a=el("div","actions");
+    a.appendChild(btn("wa wide","Mandar lista de passageiros",()=>openLink("https://wa.me/?text="+encodeURIComponent(tripListText(t,date))),ICON.wa));
+    a.appendChild(btn("","Mudar viagem",()=>openTrip(t.id),ICON.edit));
+    a.appendChild(btn("del",isFixa(t)?"Não vai / Parar":"Apagar",()=>{ confirmKey=key; render(); }));
+    if(confirmKey===key){
+      const cf=el("div","confirm");
+      if(isFixa(t)){
+        cf.appendChild(el("p",null,"Viagem fixa "+routeName(t)+". O que fazer?"));
+        cf.appendChild(btn("danger","Não vai ter viagem "+(dayName(date)==="Hoje"||dayName(date)==="Amanhã"?dayName(date).toLowerCase():"neste dia"),()=>{ t.pula=t.pula||{}; t.pula[date]=true; confirmKey=null; save(); render(); toast("Viagem tirada só deste dia"); }));
+        cf.appendChild(btn("del","Parar a viagem fixa (todas as semanas)",()=>{ stopFixa(t,date); confirmKey=null; save(); render(); toast("Viagem fixa parada"); }));
+        cf.appendChild(btn("","Não mexer",()=>{confirmKey=null;render();}));
+      } else {
+        cf.appendChild(el("p",null,"Apagar a viagem "+routeName(t)+" às "+t.hora+(occ?" e os "+occ+" passageiro(s)":"")+"?"));
+        const row=el("div","row");
+        row.append(btn("","Não",()=>{confirmKey=null;render();}),btn("danger","Sim, apagar",()=>{ deleteTrip(t); confirmKey=null; save(); render(); toast("Viagem apagada"); }));
+        cf.appendChild(row);
+      }
+      a.appendChild(cf);
+    }
+    c.appendChild(a);
+    return c;
+  }
+
+  function renderWeek(){
+    const t=today(); const mid=parse(shift(weekStart,3));
+    $("#monthLabel").textContent=MESES[mid.getMonth()]+" "+mid.getFullYear();
+    const w=$("#week"); w.textContent="";
+    for(let i=0;i<7;i++){
+      const d=shift(weekStart,i);
+      let occ=0,tot=0; tripsOn(d).forEach(tr=>{ tot+=tr.vagas; occ+=seatsOf(tr,d).filter(s=>s.p).length; });
+      const b=el("button","day"+(d===t?" today":"")+(d<t?" past":"")); b.type="button";
+      b.setAttribute("aria-pressed",String(d===selected));
+      b.setAttribute("aria-label",longDate(d)+(tot?", "+occ+" de "+tot+" vagas ocupadas":", sem viagem"));
+      b.appendChild(el("span","wd",CURTO[wday(d)]));
+      b.appendChild(el("span","dn",String(parse(d).getDate())));
+      b.appendChild(el("span","ct"+(tot?(occ===tot?" full":" has"):""),tot?occ+"/"+tot:""));
+      b.onclick=()=>{ selected=d; confirmKey=null; render(); };
+      w.appendChild(b);
+    }
+    $("#todayBtn").hidden = selected===t && weekStart===mondayOf(t);
+  }
+
+  function render(){
+    renderWeek();
+    const isT=selected===today(), isA=selected===addDays(1);
+    $("#dayTitle").textContent=(isT?"Hoje, ":isA?"Amanhã, ":"")+(isT||isA?longDate(selected):cap(longDate(selected)));
+    const trips=tripsOn(selected);
+    let pax=0,livres=0,tot=0;
+    trips.forEach(t=>seatsOf(t,selected).forEach(s=>{ if(s.p){ pax++; tot+=money(s.p.valor||t.valor); } else livres++; }));
+    let sum=trips.length?(trips.length===1?"1 viagem":trips.length+" viagens")+" · "+pax+(pax===1?" passageiro":" passageiros")+" · "+(livres?livres+(livres===1?" vaga livre":" vagas livres"):"tudo lotado"):"Nenhuma viagem neste dia";
+    if(tot) sum+=" · "+fmtMoney(tot);
+    $("#summary").textContent=sum;
+    $("#exBanner").hidden=!state.viagens.some(t=>t.ex);
+    $("#storeWarn").hidden=storageOk;
+    const nf=state.viagens.filter(t=>isFixa(t)&&(!t.fim||t.fim>=today())).length;
+    $("#fixasBtn").textContent=nf?"Ver viagens fixas ("+nf+")":"Ver viagens fixas";
+
+    const list=$("#list"); list.textContent="";
+    if(!trips.length){
+      const e=el("div","empty"); e.appendChild(el("strong",null,"Dia livre"));
+      e.appendChild(document.createTextNode("Toque no botão amarelo “+ Nova viagem” para marcar uma viagem e as vagas."));
+      list.appendChild(e); return;
+    }
+    const nk=nextTripKey();
+    trips.forEach(t=>list.appendChild(tripCard(t,selected,nk)));
+  }
+
+  // ---------- telas por cima ----------
+  function openSheet(id){ document.querySelectorAll(".sheet").forEach(s=>s.hidden=true); $(id).hidden=false; $(id).scrollTop=0; document.body.style.overflow="hidden"; }
+  function closeSheets(){ document.querySelectorAll(".sheet").forEach(s=>s.hidden=true); document.body.style.overflow=""; confirmKey=null; }
+
+  // ---------- passageiro: detalhes ----------
+  let seatConfirm=false;
+  function openSeat(tripId,date,n){ cur={tripId,date,n}; seatConfirm=false; renderSeat(); openSheet("#seatSheet"); }
+  function renderSeat(){
+    const t=getTrip(cur.tripId); const s=seatsOf(t,cur.date).find(x=>x.n===cur.n); const p=s&&s.p;
+    $("#seatTitle").textContent="Vaga "+cur.n+" · "+routeName(t);
+    $("#seatSub").textContent=cap(longDate(cur.date))+" às "+t.hora;
+    const body=$("#seatBody"); body.textContent="";
+    if(!p){ closeSheets(); render(); return; }
+    const box=el("div","pax");
+    box.appendChild(el("div","big",p.nome));
+    const dl=el("dl");
+    const row=(k,v)=>{ if(!v) return; dl.appendChild(el("dt",null,k)); dl.appendChild(el("dd",null,v)); };
+    row("Telefone",p.tel); row("Buscar",p.busca); row("Deixar",p.deixa);
+    const v=money(p.valor||t.valor); row("Valor",v?fmtMoney(v)+(p.pago?" · pago":" · falta pagar"):(p.pago?"Pago":""));
+    row("Obs.",p.obs); if(s.fixo) row("Vai","Toda semana nesta vaga");
+    box.appendChild(dl);
+    const a=el("div","actions");
+    if(p.tel){
+      a.appendChild(linkBtn("call","Ligar","tel:"+digits(p.tel),ICON.call));
+      a.appendChild(linkBtn("wa","WhatsApp","https://wa.me/"+waNumber(p.tel),ICON.wa));
+      const msg="Olá, "+p.nome.split(" ")[0]+"! Confirmando sua vaga na viagem "+routeName(t)+", "+DIAS[wday(cur.date)]+" ("+ddmm(cur.date)+") às "+t.hora+"."+(p.busca?" Vou te buscar em: "+p.busca+".":"")+(v?" Valor: "+fmtMoney(v)+".":"")+" Qualquer mudança me avise.";
+      const cb=linkBtn("wa wide","Mandar confirmação da vaga","https://wa.me/"+waNumber(p.tel)+"?text="+encodeURIComponent(msg),ICON.wa);
+      a.appendChild(cb);
+    }
+    a.appendChild(btn(p.pago?"":"okb", p.pago?"Desmarcar pago":"Marcar como pago",()=>{
+      const np=Object.assign({},p,{pago:!p.pago});
+      if(s.fixo){ setSeat(t,cur.date,cur.n,np,"dia"); } else setSeat(t,cur.date,cur.n,np,"dia");
+      save(); renderSeat(); render(); toast(np.pago?"Marcado como pago":"Marcado como não pago");
+    },ICON.ok));
+    a.appendChild(btn("","Mudar dados",()=>openPax(t.id,cur.date,cur.n,true),ICON.edit));
+    a.appendChild(btn("del wide","Liberar a vaga",()=>{ seatConfirm=true; renderSeat(); }));
+    if(seatConfirm){
+      const cf=el("div","confirm");
+      cf.appendChild(el("p",null,"Tirar "+p.nome+" da vaga "+cur.n+"?"));
+      if(s.fixo){
+        cf.appendChild(btn("danger","Só neste dia",()=>{ freeSeat(t,cur.date,cur.n,"dia"); done(); }));
+        cf.appendChild(btn("del","De todas as semanas",()=>{ freeSeat(t,cur.date,cur.n,"sempre"); done(); }));
+        cf.appendChild(btn("","Não mexer",()=>{ seatConfirm=false; renderSeat(); }));
+      } else {
+        const r=el("div","row");
+        r.append(btn("","Não",()=>{ seatConfirm=false; renderSeat(); }),btn("danger","Sim, liberar",()=>{ freeSeat(t,cur.date,cur.n,"dia"); done(); }));
+        cf.appendChild(r);
+      }
+      a.appendChild(cf);
+    }
+    box.appendChild(a); body.appendChild(box);
+    function done(){ save(); closeSheets(); render(); toast("Vaga "+cur.n+" liberada"); }
+  }
+  function setSeat(t,date,n,p,scope){
+    const key=t.id+"@"+date;
+    if(scope==="sempre"){ t.fixos=t.fixos||{}; t.fixos[n]=p; if(state.ocup[key]) delete state.ocup[key][n]; }
+    else { state.ocup[key]=state.ocup[key]||{}; state.ocup[key][n]=p; }
+  }
+  function freeSeat(t,date,n,scope){
+    const key=t.id+"@"+date; const hasFixo=!!(t.fixos&&t.fixos[n]);
+    if(scope==="sempre"){ delete t.fixos[n]; if(state.ocup[key]) delete state.ocup[key][n]; return; }
+    state.ocup[key]=state.ocup[key]||{};
+    if(hasFixo) state.ocup[key][n]={livre:true}; else delete state.ocup[key][n];
+  }
+  $("#seatBack").onclick=()=>{ closeSheets(); render(); };
+
+  // ---------- passageiro: formulário ----------
+  let paxEdit=false, pago=false, scope="dia";
+  function setPago(v){ pago=v; document.querySelectorAll("[data-v]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.v==="1")===v))); }
+  function setScope(v){ scope=v; document.querySelectorAll("[data-sc]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.sc===v))); }
+  document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>setPago(b.dataset.v==="1"));
+  document.querySelectorAll("[data-sc]").forEach(b=>b.onclick=()=>setScope(b.dataset.sc));
+  function openPax(tripId,date,n,editing){
+    cur={tripId,date,n}; paxEdit=editing;
+    const t=getTrip(tripId); const s=seatsOf(t,date).find(x=>x.n===n); const p=editing&&s?s.p:null;
+    $("#paxTitle").textContent=(editing?"Mudar passageiro · ":"Ocupar ")+"vaga "+n;
+    $("#paxSub").textContent=routeName(t)+" · "+cap(longDate(date))+" às "+t.hora;
+    $("#p-nome").value=p?p.nome:""; $("#p-tel").value=p?p.tel:""; $("#p-busca").value=p?p.busca:""; $("#p-deixa").value=p?p.deixa:"";
+    $("#p-valor").value=p?(p.valor||""):(t.valor||""); $("#p-obs").value=p?p.obs:"";
+    setPago(!!(p&&p.pago));
+    $("#scopeField").hidden=!isFixa(t); setScope(s&&s.fixo&&editing?"sempre":"dia");
+    $("#paxErr").hidden=true; $("#paxSave").textContent=editing?"Salvar mudanças":"Ocupar vaga";
+    const dl=$("#clientes"); dl.textContent=""; clients().forEach(c=>{ const o=document.createElement("option"); o.value=c.nome; dl.appendChild(o); });
+    openSheet("#paxSheet"); setTimeout(()=>$("#p-nome").focus(),50);
+  }
+  $("#p-nome").addEventListener("change",()=>{
+    const c=clients().get($("#p-nome").value.trim().toLowerCase()); if(!c) return;
+    [["#p-tel","tel"],["#p-busca","busca"],["#p-deixa","deixa"]].forEach(([id,k])=>{ if(!$(id).value && c[k]) $(id).value=c[k]; });
+    toast("Dados de "+c.nome+" preenchidos");
+  });
+  $("#paxCancel").onclick=()=>{ if(paxEdit){ openSeat(cur.tripId,cur.date,cur.n); } else { closeSheets(); render(); } };
+  $("#paxForm").addEventListener("submit",ev=>{
+    ev.preventDefault();
+    const nome=$("#p-nome").value.trim();
+    if(!nome){ const e=$("#paxErr"); e.textContent="Escreva o nome do passageiro."; e.hidden=false; $("#p-nome").focus(); return; }
+    const t=getTrip(cur.tripId);
+    const p={nome,tel:$("#p-tel").value.trim(),busca:$("#p-busca").value.trim(),deixa:$("#p-deixa").value.trim(),valor:$("#p-valor").value.trim(),pago,obs:$("#p-obs").value.trim()};
+    setSeat(t,cur.date,cur.n,p,isFixa(t)?scope:"dia");
+    if(t.ex) delete t.ex;
+    save(); closeSheets(); render();
+    toast(nome+" na vaga "+cur.n+(isFixa(t)&&scope==="sempre"?" toda semana":""));
+  });
+
+  // ---------- viagem: formulário ----------
+  let editTrip=null, chosenDay="hoje", rep="uma", wdSel=[], vagas=4;
+  const wdBox=$("#wdChips");
+  ORDEM.forEach(d=>{ const b=el("button",null,CURTO[d]); b.type="button"; b.id="wd-"+d; b.dataset.wd=d; b.setAttribute("aria-label",DIAS[d]);
+    b.onclick=()=>{ wdSel=wdSel.includes(d)?wdSel.filter(x=>x!==d):wdSel.concat(d); syncWd(); }; wdBox.appendChild(b); });
+  function syncWd(){ wdBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(wdSel.includes(Number(b.dataset.wd))))); }
+  const vgBox=$("#vagChips");
+  [1,2,3,4,5,6].forEach(n=>{ const b=el("button",null,String(n)); b.type="button"; b.id="vg-"+n; b.dataset.vg=n; b.setAttribute("aria-label",n+(n===1?" vaga":" vagas")); b.onclick=()=>{ vagas=n; syncVg(); }; vgBox.appendChild(b); });
+  function syncVg(){ vgBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.vg)===vagas))); }
+  function setRep(r){ rep=r; document.querySelectorAll("[data-rep]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.rep===r))); $("#diaField").hidden=r!=="uma"; $("#semField").hidden=r!=="fixa"; }
+  document.querySelectorAll("[data-rep]").forEach(b=>b.onclick=()=>{ setRep(b.dataset.rep); if(rep==="fixa"&&!wdSel.length){ wdSel=[wday(selected>=today()?selected:today())]; syncWd(); } });
+  function setDay(d){ chosenDay=d; document.querySelectorAll("[data-day]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.day===d))); $("#t-data").hidden=d!=="outro"; }
+  document.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{ setDay(b.dataset.day); if(b.dataset.day==="outro"){ if(!$("#t-data").value) $("#t-data").value=addDays(2); $("#t-data").focus(); } });
+  function setDate(d){ if(d===addDays(0)) setDay("hoje"); else if(d===addDays(1)) setDay("amanha"); else { setDay("outro"); $("#t-data").value=d; } }
+  function renderRoutes(){
+    const box=$("#routeChips"); box.textContent="";
+    const seen=new Set(); const routes=[];
+    const push=(de,para)=>{ const k=(de+"→"+para).toLowerCase(); if(!de||!para||seen.has(k)) return; seen.add(k); routes.push([de,para]); };
+    push("Mutum","Vitória"); push("Vitória","Mutum");
+    state.viagens.forEach(t=>push(t.de,t.para));
+    routes.slice(0,6).forEach(([de,para])=>{
+      const b=el("button",null,de+" → "+para); b.type="button";
+      const sync=()=>b.setAttribute("aria-pressed",String($("#t-de").value.trim().toLowerCase()===de.toLowerCase()&&$("#t-para").value.trim().toLowerCase()===para.toLowerCase()));
+      b.onclick=()=>{ $("#t-de").value=de; $("#t-para").value=para; box.querySelectorAll("button").forEach(x=>x._sync()); };
+      b._sync=sync; sync(); box.appendChild(b);
+    });
+  }
+  ["#t-de","#t-para"].forEach(id=>$(id).addEventListener("input",()=>$("#routeChips").querySelectorAll("button").forEach(x=>x._sync())));
+  $("#swapBtn").onclick=()=>{ const a=$("#t-de").value; $("#t-de").value=$("#t-para").value; $("#t-para").value=a; $("#routeChips").querySelectorAll("button").forEach(x=>x._sync()); };
+
+  function openTrip(id, startRep){
+    editTrip=id?getTrip(id):null; const t=editTrip;
+    $("#tripTitle").textContent=t?(isFixa(t)?"Mudar viagem fixa":"Mudar viagem"):"Nova viagem";
+    $("#tripSub").hidden=!(t&&isFixa(t));
+    $("#tripSave").textContent=t?"Salvar mudanças":"Salvar viagem";
+    $("#t-de").value=t?t.de:"Mutum"; $("#t-para").value=t?t.para:"Vitória";
+    $("#t-hora").value=t?t.hora:"05:00"; $("#t-valor").value=t?(t.valor||""):""; $("#t-data").value="";
+    vagas=t?t.vagas:4; syncVg();
+    const base=selected>=today()?selected:today();
+    if(t&&isFixa(t)){ setRep("fixa"); wdSel=t.dias.slice(); setDate(base); }
+    else if(t){ setRep("uma"); wdSel=[wday(t.data)]; setDate(t.data); }
+    else { setRep(startRep||"uma"); wdSel=[wday(base)]; setDate(base); }
+    syncWd(); renderRoutes(); $("#tripErr").hidden=true;
+    openSheet("#tripSheet");
+  }
+  $("#newBtn").onclick=()=>openTrip(null);
+  $("#tripCancel").onclick=()=>{ closeSheets(); render(); };
+  $("#tripForm").addEventListener("submit",ev=>{
+    ev.preventDefault();
+    const err=$("#tripErr"); const fail=(m,f)=>{ err.textContent=m; err.hidden=false; if(f) $(f).focus(); };
+    const de=$("#t-de").value.trim(), para=$("#t-para").value.trim(), hora=$("#t-hora").value;
+    if(!de||!para) return fail("Escreva de onde sai e para onde vai.", de?"#t-para":"#t-de");
+    if(!hora) return fail("Escolha o horário de saída.","#t-hora");
+    const base={de,para,hora,vagas,valor:$("#t-valor").value.trim()};
+    const t0=today(); let goto;
+    if(rep==="fixa"){
+      if(!wdSel.length) return fail("Toque nos dias da semana em que tem essa viagem.");
+      if(editTrip&&isFixa(editTrip)){ Object.assign(editTrip,base,{dias:wdSel.slice()}); delete editTrip.ex; }
+      else if(editTrip){ // avulsa virando fixa: mantém passageiros daquele dia
+        Object.assign(editTrip,base,{dias:wdSel.slice(),inicio:editTrip.data<t0?editTrip.data:t0,fim:null,pula:{},fixos:{}}); delete editTrip.data; delete editTrip.ex;
+      } else state.viagens.push(Object.assign({id:uid(),dias:wdSel.slice(),inicio:t0,fim:null,pula:{},fixos:{}},base));
+      for(let i=0;i<7;i++){ const d=addDays(i); if(wdSel.includes(wday(d))){ goto=d; break; } }
+      toast("Viagem fixa salva: "+daysText(wdSel).toLowerCase()+" às "+hora);
+    } else {
+      const data=chosenDay==="hoje"?addDays(0):chosenDay==="amanha"?addDays(1):$("#t-data").value;
+      if(!data) return fail("Escolha o dia da viagem.","#t-data");
+      if(editTrip&&!isFixa(editTrip)){
+        if(editTrip.data!==data){ const ok=state.ocup[editTrip.id+"@"+editTrip.data]; if(ok){ state.ocup[editTrip.id+"@"+data]=ok; delete state.ocup[editTrip.id+"@"+editTrip.data]; } }
+        Object.assign(editTrip,base,{data}); delete editTrip.ex;
+      } else {
+        if(editTrip) stopFixa(editTrip,t0);
+        state.viagens.push(Object.assign({id:uid(),data},base));
+      }
+      goto=data; toast("Viagem salva: "+dayName(data).toLowerCase()+" às "+hora);
+    }
+    save(); closeSheets();
+    if(goto){ selected=goto; weekStart=mondayOf(goto); }
+    render(); window.scrollTo(0,0);
+  });
+
+  // ---------- viagens fixas ----------
+  function renderFixas(){
+    const box=$("#fixasList"); box.textContent="";
+    const ativas=state.viagens.filter(t=>isFixa(t)&&(!t.fim||t.fim>=today())).sort((a,b)=>a.hora.localeCompare(b.hora));
+    if(!ativas.length){ const e=el("div","empty"); e.appendChild(el("strong",null,"Nenhuma viagem fixa")); e.appendChild(document.createTextNode("Exemplo: Mutum → Vitória, segunda, quarta e sexta às 5h, 4 vagas.")); box.appendChild(e); return; }
+    ativas.forEach(t=>{
+      const c=el("article","trip");
+      const h=el("div","thead"); h.appendChild(el("div","hour",t.hora)); h.appendChild(el("div","rtitle",routeName(t)));
+      const tags=el("div","tags"); tags.appendChild(el("span","tag fx",daysText(t.dias))); tags.appendChild(el("span","tag free",t.vagas+(t.vagas===1?" vaga":" vagas")));
+      if(t.ex) tags.appendChild(el("span","tag ex","Exemplo"));
+      h.appendChild(tags); c.appendChild(h);
+      const fx=Object.keys(t.fixos||{}).sort().map(n=>n+". "+t.fixos[n].nome);
+      if(fx.length) c.appendChild(el("div","summary","Passageiros fixos: "+fx.join(" · ")));
+      const a=el("div","actions");
+      a.appendChild(btn("","Mudar",()=>openTrip(t.id),ICON.edit));
+      a.appendChild(btn("del","Parar",()=>{ confirmKey="fx:"+t.id; renderFixas(); }));
+      if(confirmKey==="fx:"+t.id){
+        const cf=el("div","confirm"); cf.appendChild(el("p",null,"Parar a viagem fixa "+routeName(t)+"? Ela sai da agenda a partir de hoje."));
+        const r=el("div","row"); r.append(btn("","Não",()=>{confirmKey=null;renderFixas();}),btn("danger","Sim, parar",()=>{ stopFixa(t,today()); confirmKey=null; save(); renderFixas(); render(); toast("Viagem fixa parada"); }));
+        cf.appendChild(r); a.appendChild(cf);
+      }
+      c.appendChild(a); box.appendChild(c);
+    });
+  }
+  $("#fixasBtn").onclick=()=>{ confirmKey=null; renderFixas(); openSheet("#fixasSheet"); };
+  $("#fixasBack").onclick=()=>{ closeSheets(); render(); };
+  $("#fixasNew").onclick=()=>openTrip(null,"fixa");
+
+  // ---------- semana e outros ----------
+  $("#prevWeek").onclick=()=>{ weekStart=shift(weekStart,-7); selected=weekStart; confirmKey=null; render(); };
+  $("#nextWeek").onclick=()=>{ weekStart=shift(weekStart,7); selected=weekStart; confirmKey=null; render(); };
+  $("#todayBtn").onclick=()=>{ selected=today(); weekStart=mondayOf(selected); confirmKey=null; render(); };
+  $("#clearEx").onclick=()=>{ state.viagens.filter(t=>t.ex).forEach(deleteTrip); save(); render(); toast("Pronto! Agora é só marcar as viagens"); };
+
+  $("#shareBtn").onclick=()=>{
+    let txt="🚕 *Agenda do Táxi* – próximos 7 dias\n"; let any=false;
+    for(let i=0;i<7;i++){ const d=addDays(i); tripsOn(d).filter(t=>!t.ex).forEach(t=>{ any=true; txt+="\n"+tripListText(t,d); }); }
+    if(!any){ toast("Não há viagens para mandar"); return; }
+    openLink("https://wa.me/?text="+encodeURIComponent(txt));
+  };
+
+  let tt;
+  function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true,2800); }
+  setInterval(()=>{ if([...document.querySelectorAll(".sheet")].every(s=>s.hidden) && confirmKey===null) render(); },60000);
+  render();
+})();
+</script>
+
+</body></html>
