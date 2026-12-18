@@ -616,6 +616,17 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   </div>
 </section>
 
+<!-- Passar viagem para outro usuário -->
+<section class="sheet" id="passSheet" hidden aria-labelledby="passTitle">
+  <div class="inner">
+    <h2 id="passTitle">Passar para outro usuário</h2>
+    <p class="sub" id="passSub"></p>
+    <div class="actions" id="passBtns"></div>
+    <p class="err" id="passErr" hidden></p>
+    <div class="formbtns" style="grid-template-columns:1fr"><button type="button" class="btn" id="passNo">Voltar</button></div>
+  </div>
+</section>
+
 <!-- Confirmação da vaga -->
 <section class="sheet" id="confSheet" hidden aria-labelledby="confTitle">
   <div class="inner">
@@ -702,6 +713,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v14",d:"18/12/2026",t:["Botão “Passar para outro usuário” em cada viagem, com os passageiros"]},
     {v:"v13",d:"18/12/2026",t:["Enviar confirmação também para passageiro sem telefone (o WhatsApp abre para escolher o contato)"]},
     {v:"v12",d:"18/12/2026",t:["Campo “Usuário” ao ocupar a vaga, para escolher de quem é a agenda","Atendente também abre a agenda de qualquer usuário"]},
     {v:"v11",d:"18/12/2026",t:["Cada usuário tem a sua própria agenda","Administrador troca de agenda pelo campo “Agenda de”"]},
@@ -905,7 +917,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
 
     // ---------- dados na nuvem (Supabase) ----------
     const CAN = true; // cada usuário edita a própria agenda
-    let owner = me.id; // de quem é a agenda que está na tela
+    let owner = me.id, donosLista=[]; // de quem é a agenda que está na tela
     let state = initial;
     let snapV=new Map(), snapO=new Map();
     function indexSnap(){
@@ -1076,6 +1088,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       a.appendChild(btn("wa wide","Mandar lista de passageiros",()=>openLink("https://wa.me/?text="+encodeURIComponent(tripListText(t,date))),ICON.wa));
       if(CAN){
       a.appendChild(btn("","Mudar viagem",()=>openTrip(t.id),ICON.edit));
+      if(me.role!=="motorista"&&donosLista.length>1) a.appendChild(btn("fixa wide","Passar para outro usuário",()=>openPassar(t),ICON.swap||ICON.edit));
       a.appendChild(btn("del",isFixa(t)?"Não vai / Parar":"Apagar",()=>{ confirmKey=key; render(); }));
       }
       if(confirmKey===key){
@@ -1709,11 +1722,28 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       state.viagens=a.data.map(r=>r.data); state.ocup=Object.fromEntries(b.data.map(r=>[r.chave,r.data]));
       indexSnap(); confirmKey=null; render();
     }
+    function openPassar(t){
+      $("#passSub").textContent=routeName(t)+" às "+t.hora+(isFixa(t)?" · "+t.dias.map(d=>CURTO[d]).join(", "):"")+". A viagem e os passageiros dela saem da agenda atual e vão para a do usuário escolhido.";
+      const box=$("#passBtns"); box.textContent=""; $("#passErr").hidden=true;
+      donosLista.filter(u=>u.id!==owner).forEach(u=>{
+        box.appendChild(btn("wa wide",(u.nome||u.email)+" ("+(ROLE_NOMES[u.role]||u.role)+")",async()=>{
+          try{
+            try{ await queue; }catch(e){}
+            const r1=await sb.from("viagens").update({dono:u.id}).eq("id",t.id); if(r1.error) throw r1.error;
+            const r2=await sb.from("ocupacao").update({dono:u.id}).like("chave",t.id+"@%"); if(r2.error) throw r2.error;
+            state.viagens=state.viagens.filter(x=>x.id!==t.id); Object.keys(state.ocup).forEach(k=>{ if(k.split("@")[0]===t.id) delete state.ocup[k]; });
+            indexSnap(); closeSheets(); render(); toast("Viagem passada para "+(u.nome||u.email));
+          }catch(e){ $("#passErr").textContent="Não consegui passar. Rodou a atualização 4 no Supabase?"; $("#passErr").hidden=false; }
+        }));
+      });
+      openSheet("#passSheet");
+    }
+    $("#passNo").onclick=()=>closeSheets();
     async function loadDonos(){
       if(me.role!=="admin"&&me.role!=="atendente") return;
       const {data,error}=await sb.from("profiles").select("id,nome,email,role,ativo").order("created_at",{ascending:true});
       if(error||!data) return;
-      const lista=data.filter(u=>u.ativo&&u.role!=="pendente"); const sel=$("#donoSel"); sel.textContent="";
+      const lista=data.filter(u=>u.ativo&&u.role!=="pendente"); donosLista=lista; const sel=$("#donoSel"); sel.textContent="";
       lista.forEach(u=>{ const o=document.createElement("option"); o.value=u.id; o.textContent=(u.id===me.id?"Minha agenda":(u.nome||u.email)+" ("+(ROLE_NOMES[u.role]||u.role)+")"); sel.appendChild(o); });
       sel.value=owner; $("#donoBox").hidden=lista.length<2;
       const ps=$("#paxDono"); ps.textContent=""; lista.forEach(u=>{ const o=document.createElement("option"); o.value=u.id; o.textContent=(u.id===me.id?"Minha agenda":(u.nome||u.email)); ps.appendChild(o); }); $("#paxDonoF").dataset.n=lista.length;
