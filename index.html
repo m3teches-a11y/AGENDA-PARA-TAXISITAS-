@@ -130,7 +130,8 @@ header.top{padding-top:16px;display:flex;align-items:center;justify-content:spac
 
 .fab{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
   background:linear-gradient(to top,var(--bg) 70%,transparent);display:flex;justify-content:center;z-index:5}
-.fab button{width:100%;max-width:560px;min-height:66px;font-size:23px;border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.fab{gap:10px}
+.fab button{flex:1;min-width:0;max-width:560px;min-height:66px;font-size:20px;border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 
 /* telas por cima */
 .sheet{position:fixed;inset:0;background:var(--bg);z-index:20;overflow-y:auto;
@@ -414,7 +415,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   </div>
 </div>
 
-<div class="fab"><button class="btn primary" id="newBtn" type="button">+ Nova viagem</button></div>
+<div class="fab"><button class="btn" id="agBtn" type="button">📅 Agendar cliente</button><button class="btn primary" id="newBtn" type="button">+ Nova viagem</button></div>
 
 <!-- Nova viagem / mudar viagem -->
 <section class="sheet" id="tripSheet" hidden aria-labelledby="tripTitle">
@@ -617,6 +618,19 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   </div>
 </section>
 
+<!-- Agendar cliente por data -->
+<section class="sheet" id="agSheet" hidden aria-labelledby="agTitle">
+  <div class="inner">
+    <h2 id="agTitle">Agendar cliente</h2>
+    <p class="sub">Escolha o dia que o cliente quer e veja como está a agenda.</p>
+    <div class="chips auto" role="group" aria-label="Atalhos de data" id="agChips"></div>
+    <div class="field"><label for="agData">Data</label><input type="date" id="agData"></div>
+    <p class="sub" id="agDia"></p>
+    <div class="list" id="agLista"></div>
+    <div class="formbtns" style="grid-template-columns:1fr"><button type="button" class="btn" id="agNo">Voltar</button></div>
+  </div>
+</section>
+
 <!-- Passar viagem para outro usuário -->
 <section class="sheet" id="passSheet" hidden aria-labelledby="passTitle">
   <div class="inner">
@@ -714,6 +728,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v16",d:"18/12/2026",t:["Botão “Agendar cliente”: escolhe a data, vê as viagens e vagas livres do dia e já ocupa a vaga"]},
     {v:"v15",d:"18/12/2026",t:["Mensagens de WhatsApp mais organizadas: lista de passageiros e agenda dos 7 dias, separadas por dia, viagem e passageiro"]},
     {v:"v14",d:"18/12/2026",t:["Botão “Passar para outro usuário” em cada passageiro: escolhe o usuário e toca na vaga livre dele"]},
     {v:"v13",d:"18/12/2026",t:["Enviar confirmação também para passageiro sem telefone (o WhatsApp abre para escolher o contato)"]},
@@ -1741,6 +1756,32 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       state.viagens=a.data.map(r=>r.data); state.ocup=Object.fromEntries(b.data.map(r=>[r.chave,r.data]));
       indexSnap(); confirmKey=null; render();
     }
+    // ---------- agendar cliente por data ----------
+    function openAg(){
+      const box=$("#agChips"); box.textContent="";
+      [["Hoje",0],["Amanhã",1],["Em 1 semana",7],["Em 2 semanas",14],["Em 1 mês",30]].forEach(([l,n])=>{ const b=el("button",null,l); b.type="button"; b.onclick=()=>{ $("#agData").value=addDays(n); agRender(); }; box.appendChild(b); });
+      $("#agData").min=today(); if(!$("#agData").value||$("#agData").value<today()) $("#agData").value=selected>=today()?selected:today();
+      agRender(); openSheet("#agSheet");
+    }
+    function agRender(){
+      const d=$("#agData").value, box=$("#agLista"); box.textContent="";
+      if(!d){ $("#agDia").textContent=""; return; }
+      const ts=tripsOn(d).filter(t=>!t.ex);
+      const tot=ts.reduce((a,t)=>a+seatsOf(t,d).filter(x=>!x.p).length,0);
+      $("#agDia").textContent=cap(longDate(d))+" · "+(ts.length?ts.length+(ts.length===1?" viagem":" viagens")+" agendada"+(ts.length===1?"":"s")+" · "+tot+(tot===1?" vaga livre":" vagas livres"):"nenhuma viagem agendada ainda");
+      ts.forEach(t=>{
+        const seats=seatsOf(t,d), occ=seats.filter(x=>x.p).length;
+        const c=el("article","card"); const h=el("div","tags"); h.appendChild(el("span","tag "+(occ===seats.length?"nx":"ok"),t.hora)); h.appendChild(el("span","mail",routeName(t)+" · "+occ+"/"+seats.length+" vagas")); c.appendChild(h);
+        const nomes=seats.filter(x=>x.p).map(x=>x.p.nome); if(nomes.length) c.appendChild(el("div","txt","Já agendados: "+nomes.join(", ")));
+        const free=seats.filter(x=>!x.p);
+        if(!free.length) c.appendChild(el("div","txt","Viagem cheia."));
+        else { const r=el("div","actions"); free.forEach(x=>r.appendChild(btn("wa","Ocupar vaga "+x.n,()=>{ selected=d; weekStart=mondayOf(d); view="dia"; closeSheets(); render(); openPax(t.id,d,x.n,false); }))); c.appendChild(r); }
+        box.appendChild(c);
+      });
+      if(!ts.length){ const r=el("div","actions"); r.appendChild(btn("fixa wide","Criar viagem neste dia",()=>{ selected=d; weekStart=mondayOf(d); view="dia"; render(); openTrip(null); })); box.appendChild(r); }
+    }
+    $("#agData").onchange=agRender; $("#agBtn").onclick=openAg; $("#agNo").onclick=()=>{ closeSheets(); render(); };
+
     let movendo=null;
     function movBanner(){ const b=$("#movBox"); b.hidden=!movendo; if(movendo) $("#movTxt").textContent="Passando "+movendo.p.nome+" para "+movendo.alvo+". Toque numa vaga livre da viagem certa."; }
     function openPassar(t,date,n,p){
@@ -1792,6 +1833,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       ["Criar uma viagem","Toque no botão amarelo “+ Nova viagem”. Escolha de onde sai e para onde vai, o horário, o dia e quantas vagas tem o carro. Se a viagem se repete, escolha “Fixa, toda semana” e marque os dias."],
       ["Colocar um passageiro","Toque numa vaga tracejada (livre). Escreva o nome, o telefone e onde buscar e deixar. Clientes antigos aparecem ao digitar o nome e o app preenche o resto. No Android, o botão “Buscar nos contatos do celular” puxa o nome e o telefone da sua agenda."],
       ["Passageiro que vai toda semana","Em viagem fixa, escolha “Toda semana nesta vaga”. O passageiro aparece sozinho em todos os dias dessa viagem, com a marca “Fixo”."],
+      ["Agendar cliente para outro dia","Toque em “Agendar cliente”, escolha a data (ou um atalho como “Em 2 semanas”) e veja as viagens daquele dia, quem já está agendado e as vagas livres. Toque em “Ocupar vaga” para colocar o cliente. Se não houver viagem, toque em “Criar viagem neste dia”."],
       ["Pagamento","Toque na vaga ocupada e depois em “Marcar como pago”. Quem ainda não pagou fica com “Falta pagar”."],
       ["Liberar a vaga, mudar ou apagar","Na vaga: “Liberar a vaga” ou “Mudar dados”. Na viagem: “Mudar viagem” ou “Apagar”. Na viagem fixa, “Não vai / Parar” deixa você tirar só aquele dia ou parar de vez."],
       ["Mandar no WhatsApp","Cada viagem tem o botão “Mandar lista de passageiros”. Embaixo, “Mandar a agenda no WhatsApp” envia os próximos 7 dias. Ao ocupar uma vaga com telefone, o app oferece mandar a confirmação para o passageiro, com rota, dia, hora, vaga, onde buscar e valor."]
