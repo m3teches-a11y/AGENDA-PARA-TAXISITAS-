@@ -341,7 +341,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     <div><b id="meNome"></b><span class="rl" id="meRole"></span></div>
   </div>
   <button class="mitem" type="button" data-go="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Agenda</button>
-  <button class="mitem" type="button" data-go="fixas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>Viagens fixas</button>
+  <button class="mitem" type="button" data-go="fixas" id="mFixas" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>Viagens fixas</button>
   <button class="mitem" type="button" data-go="sug"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>Sugestões</button>
   <button class="mitem" type="button" data-go="users" id="mUsers" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Usuários<span class="tag nx" id="mUsersN" hidden style="margin-left:auto"></span></button>
   <button class="mitem" type="button" data-go="ajuda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Como usar</button>
@@ -436,7 +436,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       <input id="t-para" autocomplete="off" placeholder="Ex.: Vitória">
     </div>
 
-    <div class="field">
+    <div class="field" id="repField" hidden>
       <span class="lbl" id="repLbl">Essa viagem é</span>
       <div class="chips two" role="group" aria-labelledby="repLbl">
         <button type="button" id="r-uma" data-rep="uma" aria-pressed="true">Só uma vez</button>
@@ -730,6 +730,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v18",d:"18/12/2026",t:["Sem viagens fixas: cada viagem é de um dia só, para evitar confusão","Viagens fixas que já existiam continuam aparecendo e podem ser paradas"]},
     {v:"v17",d:"18/12/2026",t:["Viagem cheia continua aparecendo, com a marca CHEIA e todas as vagas listadas","Em “Agendar cliente”, também aparecem as viagens e vagas dos outros usuários que você tem acesso"]},
     {v:"v16",d:"18/12/2026",t:["Botão “Agendar cliente”: escolhe a data, vê as viagens e vagas livres do dia e já ocupa a vaga"]},
     {v:"v15",d:"18/12/2026",t:["Mensagens de WhatsApp mais organizadas: lista de passageiros e agenda dos 7 dias, separadas por dia, viagem e passageiro"]},
@@ -1231,7 +1232,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     function render(){
       chrome();
       const nf0=state.viagens.filter(t=>isFixa(t)&&(!t.fim||t.fim>=today())).length;
-      $("#fixasBtn").textContent=nf0?"Ver viagens fixas ("+nf0+")":"Ver viagens fixas";
+      $("#fixasBtn").textContent=nf0?"Ver viagens fixas ("+nf0+")":"Ver viagens fixas"; $("#fixasBtn").hidden=!nf0; $("#mFixas").hidden=!nf0;
       if(view==="semana"){ renderSemana(); return; }
       if(view==="mes"){ renderMes(); return; }
       renderWeek();
@@ -1244,7 +1245,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       if(tot) sum+=" · "+fmtMoney(tot);
       $("#summary").textContent=sum;
       const nf=state.viagens.filter(t=>isFixa(t)&&(!t.fim||t.fim>=today())).length;
-      $("#fixasBtn").textContent=nf?"Ver viagens fixas ("+nf+")":"Ver viagens fixas";
+      $("#fixasBtn").textContent=nf?"Ver viagens fixas ("+nf+")":"Ver viagens fixas"; $("#fixasBtn").hidden=!nf; $("#mFixas").hidden=!nf;
 
       const list=$("#list"); list.textContent="";
       if(!trips.length){
@@ -1518,7 +1519,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     $("#mUsers").hidden = me.role!=="admin"; $("#verApp").textContent="Versão "+APP_VERSAO+" · novidades";
     $("#roNote").hidden = true;
     $("#newBtn").parentElement.hidden = !CAN;
-    $("#fixasNew").hidden = !CAN;
+    $("#fixasNew").hidden = true; // não se criam mais viagens fixas
 
     function paintMe(){
       $("#meNome").textContent=me.nome||me.email; $("#meRole").textContent=ROLE_NOMES[me.role]||me.role;
@@ -1857,12 +1858,11 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
 
     // ---------- como usar (aparece no primeiro acesso) ----------
     const AJ_EDIT=[
-      ["Criar uma viagem","Toque no botão amarelo “+ Nova viagem”. Escolha de onde sai e para onde vai, o horário, o dia e quantas vagas tem o carro. Se a viagem se repete, escolha “Fixa, toda semana” e marque os dias."],
+      ["Criar uma viagem","Toque no botão amarelo “+ Nova viagem”. Escolha de onde sai e para onde vai, o horário, o dia e quantas vagas tem o carro."],
       ["Colocar um passageiro","Toque numa vaga tracejada (livre). Escreva o nome, o telefone e onde buscar e deixar. Clientes antigos aparecem ao digitar o nome e o app preenche o resto. No Android, o botão “Buscar nos contatos do celular” puxa o nome e o telefone da sua agenda."],
-      ["Passageiro que vai toda semana","Em viagem fixa, escolha “Toda semana nesta vaga”. O passageiro aparece sozinho em todos os dias dessa viagem, com a marca “Fixo”."],
       ["Agendar cliente para outro dia","Toque em “Agendar cliente”, escolha a data (ou um atalho como “Em 2 semanas”) e veja as viagens daquele dia, quem já está agendado e as vagas livres. Toque em “Ocupar vaga” para colocar o cliente. Se não houver viagem, toque em “Criar viagem neste dia”."],
       ["Pagamento","Toque na vaga ocupada e depois em “Marcar como pago”. Quem ainda não pagou fica com “Falta pagar”."],
-      ["Liberar a vaga, mudar ou apagar","Na vaga: “Liberar a vaga” ou “Mudar dados”. Na viagem: “Mudar viagem” ou “Apagar”. Na viagem fixa, “Não vai / Parar” deixa você tirar só aquele dia ou parar de vez."],
+      ["Liberar a vaga, mudar ou apagar","Na vaga: “Liberar a vaga” ou “Mudar dados”. Na viagem: “Mudar viagem” ou “Apagar”."],
       ["Mandar no WhatsApp","Cada viagem tem o botão “Mandar lista de passageiros”. Embaixo, “Mandar a agenda no WhatsApp” envia os próximos 7 dias. Ao ocupar uma vaga com telefone, o app oferece mandar a confirmação para o passageiro, com rota, dia, hora, vaga, onde buscar e valor."]
     ];
     const AJ_ADMIN=[
@@ -1875,7 +1875,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       ["Modo consulta","Você vê a agenda e os dados dos passageiros, mas não altera nada. Se faltar alguma viagem para você, fale com o administrador."]
     ];
     const AJ_TODOS=[
-      ["Menu","Toque no botão ☰ no canto de cima para abrir o menu: Agenda, Viagens fixas, Sugestões, Como usar, Meu perfil e Sair."],
+      ["Menu","Toque no botão ☰ no canto de cima para abrir o menu: Agenda, Sugestões, Como usar, Meu perfil e Sair."],
       ["Ver por dia, semana ou mês","Use os botões Dia, Semana e Mês. No Mês, toque num dia para abrir. O número embaixo do dia mostra as vagas ocupadas e o total, como 2/4."],
       ["O carro e as vagas","Cada viagem mostra um carro com o motorista e as vagas numeradas. Vaga com nome está ocupada. Vaga tracejada está livre. Toque numa vaga ocupada para ver telefone, onde buscar e onde deixar. Dali dá para ligar, chamar no WhatsApp ou tocar em “Rota” para abrir o caminho no Waze ou no Google Maps."],
       ["Entrar uma vez só","O app lembra de você neste aparelho. Só vai pedir a senha de novo se você tocar em Sair."],
