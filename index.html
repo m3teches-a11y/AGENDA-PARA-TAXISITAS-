@@ -491,6 +491,10 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     <h2 id="paxTitle">Vaga 1</h2>
     <p class="sub" id="paxSub"></p>
 
+    <div class="field" id="paxDonoF" hidden>
+      <label for="paxDono">Usuário <span class="hint">(de quem é esta agenda)</span></label>
+      <select id="paxDono"></select>
+    </div>
     <div class="field">
       <label for="p-nome">Nome do passageiro <span class="hint">(clientes antigos aparecem ao digitar)</span></label>
       <input id="p-nome" list="clientes" autocomplete="off" placeholder="Ex.: Dona Maria">
@@ -698,6 +702,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v12",d:"18/12/2026",t:["Campo “Usuário” ao ocupar a vaga, para escolher de quem é a agenda","Atendente também abre a agenda de qualquer usuário"]},
     {v:"v11",d:"18/12/2026",t:["Cada usuário tem a sua própria agenda","Administrador troca de agenda pelo campo “Agenda de”"]},
     {v:"v10",d:"18/12/2026",t:["Lista de versões e novidades no menu","Nome do desenvolvedor no app"]},
     {v:"v9",d:"18/12/2026",t:["O app se atualiza sozinho ao abrir","Número da versão no menu"]},
@@ -1286,6 +1291,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       $("#p-valor").value=p?(p.valor||""):(t.valor||""); $("#p-obs").value=p?p.obs:"";
       setPago(!!(p&&p.pago));
       $("#scopeField").hidden=!isFixa(t); setScope(s&&s.fixo&&editing?"sempre":"dia");
+      $("#paxDonoF").hidden=editing||!(+$("#paxDonoF").dataset.n>1); $("#paxDono").value=owner;
       $("#paxErr").hidden=true; $("#paxSave").textContent=editing?"Salvar mudanças":"Ocupar vaga";
       const dl=$("#clientes"); dl.textContent=""; clients().forEach(c=>{ const o=document.createElement("option"); o.value=c.nome; dl.appendChild(o); });
       openSheet("#paxSheet"); setTimeout(()=>$("#p-nome").focus(),50);
@@ -1703,14 +1709,17 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       indexSnap(); confirmKey=null; render();
     }
     async function loadDonos(){
-      if(me.role!=="admin") return;
+      if(me.role!=="admin"&&me.role!=="atendente") return;
       const {data,error}=await sb.from("profiles").select("id,nome,email,role,ativo").order("created_at",{ascending:true});
       if(error||!data) return;
       const lista=data.filter(u=>u.ativo&&u.role!=="pendente"); const sel=$("#donoSel"); sel.textContent="";
       lista.forEach(u=>{ const o=document.createElement("option"); o.value=u.id; o.textContent=(u.id===me.id?"Minha agenda":(u.nome||u.email)+" ("+(ROLE_NOMES[u.role]||u.role)+")"); sel.appendChild(o); });
       sel.value=owner; $("#donoBox").hidden=lista.length<2;
+      const ps=$("#paxDono"); ps.textContent=""; lista.forEach(u=>{ const o=document.createElement("option"); o.value=u.id; o.textContent=(u.id===me.id?"Minha agenda":(u.nome||u.email)); ps.appendChild(o); }); $("#paxDonoF").dataset.n=lista.length;
     }
-    $("#donoSel").onchange=ev=>carregarDe(ev.target.value);
+    function syncDonos(id){ $("#donoSel").value=id; $("#paxDono").value=id; }
+    $("#donoSel").onchange=ev=>{ carregarDe(ev.target.value); syncDonos(ev.target.value); };
+    $("#paxDono").onchange=async ev=>{ const id=ev.target.value, nome=ev.target.selectedOptions[0].textContent; closeSheets(); await carregarDe(id); syncDonos(id); toast("Agenda de "+nome+". Toque na vaga que quer ocupar."); };
     loadDonos();
 
     // ---------- como usar (aparece no primeiro acesso) ----------
@@ -1724,8 +1733,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     ];
     const AJ_ADMIN=[
       ["Usuários (só administrador)","Menu → Usuários. Digite o e-mail da pessoa, escolha o papel e toque em Convidar. Quando ela criar a conta com esse e-mail, já entra liberada. Quem criar conta sem convite fica “Aguardando”, e você libera ali mesmo escolhendo o papel."],
-      ["Os papéis","Administrador faz tudo e vê a agenda de qualquer usuário. Atendente e motorista têm a própria agenda e editam só ela. Para bloquear alguém, use “Desativar acesso”."],
-      ["Agenda de cada usuário","Cada usuário tem a sua agenda separada. No topo da Agenda, o campo “Agenda de” deixa você abrir a de qualquer pessoa e editar por ela. Para a conta de backup ler tudo, use Usuários → “Permitir ler todas as agendas”."],
+      ["Os papéis","Administrador faz tudo e vê a agenda de qualquer usuário. O atendente também abre a agenda de qualquer usuário e agenda por ele. O motorista edita só a própria. Para bloquear alguém, use “Desativar acesso”."],
+      ["Agenda de cada usuário","Cada usuário tem a sua agenda separada. No topo da Agenda, o campo “Agenda de” deixa abrir a de qualquer pessoa. Ao ocupar uma vaga, o campo “Usuário” também troca de agenda. Para a conta de backup ler tudo, use Usuários → “Permitir ler todas as agendas”."],
       ["Sugestões e logo","Em Sugestões você aprova ou recusa o que os usuários pedem. Em Meu perfil e logo você troca a logo do app, que todos veem."]
     ];
     const AJ_MOT=[
