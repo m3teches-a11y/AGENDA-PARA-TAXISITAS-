@@ -483,6 +483,10 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       <input id="p-nome" list="clientes" autocomplete="off" placeholder="Ex.: Dona Maria">
       <datalist id="clientes"></datalist>
     </div>
+    <button type="button" class="btn" id="pickContact" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      Buscar nos contatos do celular
+    </button>
     <div class="field">
       <label for="p-tel">Telefone</label>
       <input id="p-tel" type="tel" inputmode="tel" autocomplete="off" placeholder="(33) 99999-0000">
@@ -1576,6 +1580,18 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     $("#usersBack").onclick=()=>{ closeSheets(); render(); };
     if(me.role==="admin") loadUsers();
 
+    // ---------- contatos do celular (Android/Chrome) ----------
+    if("contacts" in navigator && "ContactsManager" in window) $("#pickContact").hidden=false;
+    $("#pickContact").onclick=async()=>{
+      try{
+        const r=await navigator.contacts.select(["name","tel"],{multiple:false}); if(!r||!r.length) return;
+        const c=r[0], nome=(c.name&&c.name[0]||"").trim(), tel=(c.tel&&c.tel[0]||"").trim();
+        if(nome) $("#p-nome").value=nome; if(tel) $("#p-tel").value=tel;
+        $("#p-nome").dispatchEvent(new Event("change"));
+        toast(nome?"Contato "+nome+" preenchido":"Contato preenchido");
+      }catch(e){ toast("Não consegui abrir os contatos do celular"); }
+    };
+
     // ---------- confirmação da vaga pelo WhatsApp ----------
     function msgConfirmacao(t,date,n,p,fixo){
       const v=money(p.valor||t.valor);
@@ -1604,7 +1620,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     // ---------- como usar (aparece no primeiro acesso) ----------
     const AJ_EDIT=[
       ["Criar uma viagem","Toque no botão amarelo “+ Nova viagem”. Escolha de onde sai e para onde vai, o horário, o dia e quantas vagas tem o carro. Se a viagem se repete, escolha “Fixa, toda semana” e marque os dias."],
-      ["Colocar um passageiro","Toque numa vaga tracejada (livre). Escreva o nome, o telefone e onde buscar e deixar. Clientes antigos aparecem ao digitar o nome e o app preenche o resto."],
+      ["Colocar um passageiro","Toque numa vaga tracejada (livre). Escreva o nome, o telefone e onde buscar e deixar. Clientes antigos aparecem ao digitar o nome e o app preenche o resto. No Android, o botão “Buscar nos contatos do celular” puxa o nome e o telefone da sua agenda."],
       ["Passageiro que vai toda semana","Em viagem fixa, escolha “Toda semana nesta vaga”. O passageiro aparece sozinho em todos os dias dessa viagem, com a marca “Fixo”."],
       ["Pagamento","Toque na vaga ocupada e depois em “Marcar como pago”. Quem ainda não pagou fica com “Falta pagar”."],
       ["Liberar a vaga, mudar ou apagar","Na vaga: “Liberar a vaga” ou “Mudar dados”. Na viagem: “Mudar viagem” ou “Apagar”. Na viagem fixa, “Não vai / Parar” deixa você tirar só aquele dia ou parar de vez."],
