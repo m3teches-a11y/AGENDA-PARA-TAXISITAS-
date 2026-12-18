@@ -627,6 +627,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     <div class="field"><label for="agData">Data</label><input type="date" id="agData"></div>
     <p class="sub" id="agDia"></p>
     <div class="list" id="agLista"></div>
+    <div class="list" id="agOutros"></div>
     <div class="formbtns" style="grid-template-columns:1fr"><button type="button" class="btn" id="agNo">Voltar</button></div>
   </div>
 </section>
@@ -728,6 +729,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v17",d:"18/12/2026",t:["Em “Agendar cliente”, também aparecem as viagens e vagas dos outros usuários que você tem acesso"]},
     {v:"v16",d:"18/12/2026",t:["Botão “Agendar cliente”: escolhe a data, vê as viagens e vagas livres do dia e já ocupa a vaga"]},
     {v:"v15",d:"18/12/2026",t:["Mensagens de WhatsApp mais organizadas: lista de passageiros e agenda dos 7 dias, separadas por dia, viagem e passageiro"]},
     {v:"v14",d:"18/12/2026",t:["Botão “Passar para outro usuário” em cada passageiro: escolhe o usuário e toca na vaga livre dele"]},
@@ -1778,7 +1780,34 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
         else { const r=el("div","actions"); free.forEach(x=>r.appendChild(btn("wa","Ocupar vaga "+x.n,()=>{ selected=d; weekStart=mondayOf(d); view="dia"; closeSheets(); render(); openPax(t.id,d,x.n,false); }))); c.appendChild(r); }
         box.appendChild(c);
       });
+      agOutros(d,++agTok);
       if(!ts.length){ const r=el("div","actions"); r.appendChild(btn("fixa wide","Criar viagem neste dia",()=>{ selected=d; weekStart=mondayOf(d); view="dia"; render(); openTrip(null); })); box.appendChild(r); }
+    }
+    // viagens dos outros usuários naquele dia (só quem tem acesso: administrador e atendente)
+    let agTok=0;
+    async function agOutros(d,tok){
+      const box=$("#agOutros"); box.textContent="";
+      if(me.role==="motorista"||donosLista.length<2) return;
+      const [a,b]=await Promise.all([sb.from("viagens").select("data,dono").neq("dono",owner), sb.from("ocupacao").select("chave,data,dono").neq("dono",owner)]);
+      if(tok!==agTok||a.error||b.error) return;
+      const sv=state.viagens, so=state.ocup;
+      donosLista.filter(u=>u.id!==owner).forEach(u=>{
+        state.viagens=a.data.filter(r=>r.dono===u.id).map(r=>r.data);
+        state.ocup=Object.fromEntries(b.data.filter(r=>r.dono===u.id).map(r=>[r.chave,r.data]));
+        const ts=tripsOn(d).filter(t=>!t.ex);
+        if(!ts.length) return;
+        const sec=el("div","secao","Agenda de "+(u.nome||u.email)); sec.style.margin="14px 0 6px"; box.appendChild(sec);
+        ts.forEach(t=>{
+          const seats=seatsOf(t,d), occ=seats.filter(x=>x.p).length;
+          const c=el("article","card"); const h=el("div","tags"); h.appendChild(el("span","tag "+(occ===seats.length?"nx":"ok"),t.hora)); h.appendChild(el("span","mail",routeName(t)+" · "+occ+"/"+seats.length+" vagas")); c.appendChild(h);
+          const nomes=seats.filter(x=>x.p).map(x=>x.p.nome); if(nomes.length) c.appendChild(el("div","txt","Já agendados: "+nomes.join(", ")));
+          const free=seats.filter(x=>!x.p);
+          if(!free.length) c.appendChild(el("div","txt","Viagem cheia."));
+          else { const r=el("div","actions"); free.forEach(x=>r.appendChild(btn("wa","Ocupar vaga "+x.n,async()=>{ closeSheets(); await carregarDe(u.id); syncDonos(u.id); selected=d; weekStart=mondayOf(d); view="dia"; render(); openPax(t.id,d,x.n,false); }))); c.appendChild(r); }
+          box.appendChild(c);
+        });
+      });
+      state.viagens=sv; state.ocup=so;
     }
     $("#agData").onchange=agRender; $("#agBtn").onclick=openAg; $("#agNo").onclick=()=>{ closeSheets(); render(); };
 
