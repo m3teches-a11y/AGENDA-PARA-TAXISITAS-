@@ -344,6 +344,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   <button class="mitem" type="button" data-go="fixas" id="mFixas" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>Viagens fixas</button>
   <button class="mitem" type="button" data-go="sug"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>Sugestões</button>
   <button class="mitem" type="button" data-go="users" id="mUsers" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Usuários<span class="tag nx" id="mUsersN" hidden style="margin-left:auto"></span></button>
+  <button class="mitem" type="button" data-go="pedidos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Pedidos<span class="tag nx" id="mPedN" hidden style="margin-left:auto"></span></button>
+  <button class="mitem" type="button" data-go="linkcli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Link para clientes</button>
   <button class="mitem" type="button" data-go="ajuda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Como usar</button>
   <button class="mitem" type="button" data-go="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Meu perfil e logo</button>
   <div class="msep"></div>
@@ -633,6 +635,26 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   </div>
 </section>
 
+<!-- Pedidos de clientes -->
+<section class="sheet" id="pedSheet" hidden aria-labelledby="pedTitle">
+  <div class="inner">
+    <h2 id="pedTitle">Pedidos de clientes</h2>
+    <p class="sub">Clientes que escolheram um dia pelo link. A vaga só é ocupada quando você aprova.</p>
+    <div class="list" id="pedList"></div>
+    <div class="formbtns" style="grid-template-columns:1fr"><button type="button" class="btn" id="pedBack">Voltar</button></div>
+  </div>
+</section>
+
+<!-- Link para clientes -->
+<section class="sheet" id="lkSheet" hidden aria-labelledby="lkTitle">
+  <div class="inner">
+    <h2 id="lkTitle">Link para clientes</h2>
+    <p class="sub">Mande o link no WhatsApp. O cliente escolhe o dia e a viagem, e o pedido chega aqui para você aprovar. Ele não vê nome nem telefone de ninguém.</p>
+    <div class="list" id="lkList"></div>
+    <div class="formbtns" style="grid-template-columns:1fr"><button type="button" class="btn" id="lkBack">Voltar</button></div>
+  </div>
+</section>
+
 <!-- Passar viagem para outro usuário -->
 <section class="sheet" id="passSheet" hidden aria-labelledby="passTitle">
   <div class="inner">
@@ -730,6 +752,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v20",d:"18/12/2026",t:["Link para o cliente escolher o dia e pedir a vaga","Tela “Pedidos de clientes”: aprovar, recusar ou chamar no WhatsApp"]},
     {v:"v19",d:"18/12/2026",t:["Botão “Ver viagens fixas” removido"]},
     {v:"v18",d:"18/12/2026",t:["Sem viagens fixas: cada viagem é de um dia só, para evitar confusão","Viagens fixas que já existiam continuam na agenda e podem ser paradas pelo botão “Não vai / Parar” da própria viagem"]},
     {v:"v17",d:"18/12/2026",t:["Viagem cheia continua aparecendo, com a marca CHEIA e todas as vagas listadas","Em “Agendar cliente”, também aparecem as viagens e vagas dos outros usuários que você tem acesso"]},
@@ -1511,6 +1534,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       if(w==="agenda"){ closeSheets(); render(); window.scrollTo(0,0); }
       else if(w==="fixas"){ confirmKey=null; renderFixas(); openSheet("#fixasSheet"); }
       else if(w==="sug") openSug();
+      else if(w==="pedidos") openPedidos();
+      else if(w==="linkcli") openLink2();
       else if(w==="ajuda") openAjuda(false);
       else if(w==="versoes") openVersoes();
       else if(w==="perfil") openPerfil();
@@ -1811,6 +1836,65 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     }
     $("#agData").onchange=agRender; $("#agBtn").onclick=openAg; $("#agNo").onclick=()=>{ closeSheets(); render(); };
 
+    // ---------- pedidos de clientes (link público) ----------
+    let pedidos=[], pedTrips={};
+    async function loadPedidos(){
+      try{
+        const r=await sb.from("pedidos").select("*").eq("status","novo").order("created_at",{ascending:true});
+        if(r.error) return; pedidos=r.data||[];
+        const ids=[...new Set(pedidos.map(x=>x.viagem_id))]; pedTrips={};
+        if(ids.length){ const v=await sb.from("viagens").select("id,data").in("id",ids); if(!v.error) (v.data||[]).forEach(x=>pedTrips[x.id]=x.data); }
+        const n=pedidos.length; const b=$("#mPedN"); b.hidden=!n; b.textContent=n+(n===1?" novo":" novos");
+        if(!$("#pedSheet").hidden) renderPedidos();
+      }catch(e){}
+    }
+    function nomeDono(id){ if(id===me.id) return "Minha agenda"; const u=donosLista.find(x=>x.id===id); return u?(u.nome||u.email):"Outro usuário"; }
+    function renderPedidos(){
+      const box=$("#pedList"); box.textContent="";
+      if(!pedidos.length){ box.appendChild(el("p","sub","Nenhum pedido novo.")); return; }
+      pedidos.forEach(pd=>{
+        const t=pedTrips[pd.viagem_id]; const c=el("article","card");
+        c.appendChild(el("div","who",pd.nome)); c.appendChild(el("div","mail",pd.tel));
+        c.appendChild(el("div","txt",t?cap(longDate(pd.data))+" às "+t.hora+" · "+routeName(t):cap(longDate(pd.data))+" (viagem não existe mais)"));
+        if(pd.dono!==me.id) c.appendChild(el("div","mail",nomeDono(pd.dono)));
+        if(pd.busca) c.appendChild(el("div","txt","Buscar: "+pd.busca)); if(pd.deixa) c.appendChild(el("div","txt","Deixar: "+pd.deixa)); if(pd.obs) c.appendChild(el("div","txt","Recado: "+pd.obs));
+        const a=el("div","actions");
+        a.appendChild(btn("wafill wide","Aprovar e ocupar vaga",()=>aprovarPedido(pd)));
+        a.appendChild(linkBtn("wa","Falar no WhatsApp","https://wa.me/"+waNumber(pd.tel)+"?text="+encodeURIComponent("Olá, "+pd.nome+"! Recebi seu pedido para "+cap(longDate(pd.data))+(t?" às "+t.hora:"")+"."),ICON.wa));
+        a.appendChild(btn("del","Recusar",async()=>{ const r=await sb.from("pedidos").update({status:"recusado"}).eq("id",pd.id); if(r.error) return toast("Não consegui recusar."); toast("Pedido recusado"); loadPedidos(); }));
+        c.appendChild(a); box.appendChild(c);
+      });
+    }
+    async function aprovarPedido(pd){
+      if(pd.dono!==owner){ await carregarDe(pd.dono); syncDonos(pd.dono); }
+      const t=getTrip(pd.viagem_id); if(!t) return toast("Essa viagem não existe mais.");
+      const seat=seatsOf(t,pd.data).find(x=>!x.p); if(!seat) return toast("Viagem cheia. Recuse ou abra outra viagem.");
+      const p={nome:pd.nome,tel:pd.tel,busca:pd.busca||"",deixa:pd.deixa||"",valor:"",pago:false,obs:pd.obs||""};
+      setSeat(t,pd.data,seat.n,p,"dia"); save();
+      const r=await sb.from("pedidos").update({status:"aprovado"}).eq("id",pd.id); if(r.error) toast("Vaga ocupada, mas não consegui marcar o pedido.");
+      selected=pd.data; weekStart=mondayOf(pd.data); view="dia"; closeSheets(); render(); loadPedidos();
+      openConf(t,pd.data,seat.n,p,false);
+    }
+    function openPedidos(){ renderPedidos(); openSheet("#pedSheet"); loadPedidos(); }
+    $("#pedBack").onclick=()=>{ closeSheets(); render(); };
+    loadPedidos(); setInterval(()=>{ if(!document.hidden) loadPedidos(); },30000);
+
+    // ---------- link para clientes ----------
+    function openLink2(){
+      const box=$("#lkList"); box.textContent="";
+      const lista=(me.role==="motorista"||donosLista.length<2)?[{id:me.id,nome:me.nome||me.email}]:donosLista;
+      lista.forEach(u=>{
+        const url=new URL("reservar.html",location.href).href.split("?")[0]+"?u="+u.id;
+        const c=el("article","card"); c.appendChild(el("div","who",u.id===me.id?"Minha agenda":(u.nome||u.email))); c.appendChild(el("div","mail",url)); c.lastChild.style.wordBreak="break-all";
+        const a=el("div","actions");
+        a.appendChild(linkBtn("wafill wide","Mandar no WhatsApp","https://wa.me/?text="+encodeURIComponent("Olá! Escolha o dia da sua viagem de táxi neste link: "+url),ICON.wa));
+        a.appendChild(btn("","Copiar link",async()=>{ try{ await navigator.clipboard.writeText(url); toast("Link copiado"); }catch(e){ toast("Não consegui copiar. Segure o link para copiar."); } }));
+        c.appendChild(a); box.appendChild(c);
+      });
+      openSheet("#lkSheet");
+    }
+    $("#lkBack").onclick=()=>{ closeSheets(); render(); };
+
     let movendo=null;
     function movBanner(){ const b=$("#movBox"); b.hidden=!movendo; if(movendo) $("#movTxt").textContent="Passando "+movendo.p.nome+" para "+movendo.alvo+". Toque numa vaga livre da viagem certa."; }
     function openPassar(t,date,n,p){
@@ -1862,6 +1946,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       ["Criar uma viagem","Toque no botão amarelo “+ Nova viagem”. Escolha de onde sai e para onde vai, o horário, o dia e quantas vagas tem o carro."],
       ["Colocar um passageiro","Toque numa vaga tracejada (livre). Escreva o nome, o telefone e onde buscar e deixar. Clientes antigos aparecem ao digitar o nome e o app preenche o resto. No Android, o botão “Buscar nos contatos do celular” puxa o nome e o telefone da sua agenda."],
       ["Agendar cliente para outro dia","Toque em “Agendar cliente”, escolha a data (ou um atalho como “Em 2 semanas”) e veja as viagens daquele dia, quem já está agendado e as vagas livres. Toque em “Ocupar vaga” para colocar o cliente. Se não houver viagem, toque em “Criar viagem neste dia”."],
+      ["Link para o cliente","Menu → Link para clientes. Mande o link no WhatsApp. O cliente escolhe o dia e a viagem, preenche nome e telefone e envia. O pedido chega em Menu → Pedidos de clientes. Toque em “Aprovar e ocupar vaga” para colocar o cliente e já mandar a confirmação."],
       ["Pagamento","Toque na vaga ocupada e depois em “Marcar como pago”. Quem ainda não pagou fica com “Falta pagar”."],
       ["Liberar a vaga, mudar ou apagar","Na vaga: “Liberar a vaga” ou “Mudar dados”. Na viagem: “Mudar viagem” ou “Apagar”."],
       ["Mandar no WhatsApp","Cada viagem tem o botão “Mandar lista de passageiros”. Embaixo, “Mandar a agenda no WhatsApp” envia os próximos 7 dias. Ao ocupar uma vaga com telefone, o app oferece mandar a confirmação para o passageiro, com rota, dia, hora, vaga, onde buscar e valor."]

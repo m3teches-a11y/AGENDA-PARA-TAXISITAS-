@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reservar vaga no táxi</title>
+<meta name="theme-color" content="#F5B800">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#EEF0EC;--surface:#fff;--fg:#15171C;--muted:#5A5F66;--line:#D5D8D2;--taxi:#F5B800;--ok:#1E7A46;--ok-bg:#E2F2E8;--danger:#B42318;--danger-bg:#FCE7E5;--wa:#128C4A;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#101215;--surface:#1B1E23;--fg:#F2F2EE;--muted:#A7ABB2;--line:#33373E;--ok:#5CCB8A;--ok-bg:#16301F;--danger:#FF8A7E;--danger-bg:#3A1A17;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.4 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px 40px}
+header{background:var(--taxi);color:#15171C;margin:0 -16px 16px;padding:18px 16px 16px;display:flex;gap:12px;align-items:center}
+header img{width:48px;height:48px;border-radius:12px}
+header h1{margin:0;font-size:22px;line-height:1.15}
+header p{margin:2px 0 0;font-size:15px}
+h2{font-size:20px;margin:22px 0 8px}
+.dia{font-size:15px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:20px 0 8px}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.hora{font-weight:700;font-size:26px}
+.rota{font-size:19px;font-weight:700}
+.meta{color:var(--muted);font-size:16px;margin:4px 0 10px}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:15px;font-weight:700;background:var(--ok-bg);color:var(--ok)}
+.tag.cheia{background:var(--danger-bg);color:var(--danger)}
+button,input,textarea{font:inherit}
+.btn{width:100%;min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--fg);font-weight:700;font-size:19px;cursor:pointer}
+.btn.go{background:#128C4A;border-color:#128C4A;color:#fff}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+label{display:block;font-weight:700;margin:14px 0 6px}
+.hint{font-weight:400;color:var(--muted);font-size:15px}
+input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);padding:12px 14px;font-size:20px}
+.err{background:var(--danger-bg);color:var(--danger);border-radius:12px;padding:12px 14px;margin:12px 0;font-weight:700}
+.ok{background:var(--ok-bg);color:var(--ok);border-radius:16px;padding:18px;margin:16px 0;font-weight:700}
+.ok p{margin:6px 0 0;font-weight:400;color:var(--fg)}
+.vazio{color:var(--muted);text-align:center;padding:30px 0}
+.dev{text-align:center;color:var(--muted);font-size:14px;margin-top:28px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="logo.png" alt=""><div><h1>Reservar vaga</h1><p id="quem">Carregando…</p></div></header>
+
+  <section id="vLista" hidden>
+    <p id="intro" style="margin:0 0 4px">Escolha o dia e a viagem. O motorista confirma o seu pedido pelo WhatsApp.</p>
+    <div id="dias"></div>
+    <p class="vazio" id="semViagens" hidden>Ainda não há viagens marcadas nos próximos dias. Fale com o motorista.</p>
+  </section>
+
+  <section id="vForm" hidden>
+    <button class="btn" id="voltar" type="button" style="min-height:44px;font-size:16px;width:auto;padding:0 16px">← Escolher outra viagem</button>
+    <div class="card" style="margin-top:12px"><div class="rota" id="fRota"></div><div class="meta" id="fQuando"></div></div>
+    <form id="form" novalidate>
+      <label for="nome">Seu nome</label>
+      <input id="nome" autocomplete="name" maxlength="80" placeholder="Ex.: Maria Silva">
+      <label for="tel">Seu WhatsApp <span class="hint">(com DDD)</span></label>
+      <input id="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="(33) 99999-9999">
+      <label for="busca">Onde buscar? <span class="hint">(endereço)</span></label>
+      <input id="busca" maxlength="160" autocomplete="street-address">
+      <label for="deixa">Onde deixar? <span class="hint">(endereço)</span></label>
+      <input id="deixa" maxlength="160">
+      <label for="obs">Recado <span class="hint">(se quiser)</span></label>
+      <textarea id="obs" rows="2" maxlength="300"></textarea>
+      <div class="err" id="erro" hidden></div>
+      <button class="btn go" id="enviar" type="submit" style="margin-top:14px">Enviar pedido</button>
+    </form>
+  </section>
+
+  <section id="vOk" hidden>
+    <div class="ok">Pedido enviado!<p id="okTxt"></p></div>
+    <button class="btn" id="outro" type="button">Fazer outro pedido</button>
+  </section>
+
+  <section id="vErro" hidden><div class="err">Este link não está disponível. Peça um novo link ao motorista.</div></section>
+
+  <p class="dev">Desenvolvido por João Victor</p>
+</div>
+<script src="supabase.js"></script>
+<script>
+(function(){
+  "use strict";
+  var sb=window.supabase.createClient("https://aillyaxcmqnvcmqkegpm.supabase.co","sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2",{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  var u=new URLSearchParams(location.search).get("u")||"";
+  var $=function(s){return document.querySelector(s);};
+  var DIAS=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
+  var escolha=null;
+  function show(id){["vLista","vForm","vOk","vErro"].forEach(function(x){$("#"+x).hidden=x!==id;}); window.scrollTo(0,0);}
+  function el(t,c,x){var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e;}
+  function dataTxt(d){var p=d.split("-"); var dt=new Date(+p[0],+p[1]-1,+p[2]); return DIAS[dt.getDay()]+", "+p[2]+"/"+p[1];}
+  function dinheiro(v){var n=parseFloat(String(v||"").replace(/[^\d,.-]/g,"").replace(",","."));return isNaN(n)||n<=0?"":"R$ "+n.toFixed(2).replace(".",",").replace(",00","");}
+  function hojeIso(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+
+  function carregar(){
+    if(!/^[0-9a-z-]{2,40}$/i.test(u)){ $("#quem").textContent=""; show("vErro"); return; }
+    sb.rpc("agenda_publica",{p_dono:u,p_dias:30}).then(function(r){
+      if(r.error||!r.data||!r.data.ok){ $("#quem").textContent=""; show("vErro"); return; }
+      $("#quem").textContent="Com "+r.data.nome;
+      var box=$("#dias"); box.textContent="";
+      var dias=r.data.dias||[]; $("#semViagens").hidden=dias.length>0;
+      dias.forEach(function(d){
+        box.appendChild(el("div","dia",dataTxt(d.dia)+(d.dia===hojeIso()?" (hoje)":"")));
+        d.viagens.forEach(function(v){
+          var c=el("div","card"); var t=el("div","top");
+          t.appendChild(el("span","hora",v.hora)); t.appendChild(el("span","tag"+(v.livres?"":" cheia"),v.livres?(v.livres===1?"1 vaga livre":v.livres+" vagas livres"):"Lotada"));
+          c.appendChild(t); c.appendChild(el("div","rota",(v.de||"?")+" → "+(v.para||"?")));
+          var m=dinheiro(v.valor); c.appendChild(el("div","meta",m?m+" por vaga":""));
+          var b=el("button","btn go",v.livres?"Quero esta viagem":"Sem vagas"); b.type="button"; b.disabled=!v.livres;
+          b.onclick=function(){ escolha={id:v.id,dia:d.dia,hora:v.hora,de:v.de,para:v.para}; abrirForm(); };
+          c.appendChild(b); box.appendChild(c);
+        });
+      });
+      show("vLista");
+    },function(){ $("#quem").textContent=""; show("vErro"); });
+  }
+  function abrirForm(){
+    $("#fRota").textContent=(escolha.de||"?")+" → "+(escolha.para||"?");
+    $("#fQuando").textContent=dataTxt(escolha.dia)+" às "+escolha.hora;
+    $("#erro").hidden=true; show("vForm"); setTimeout(function(){$("#nome").focus();},50);
+  }
+  $("#voltar").onclick=function(){ carregar(); };
+  $("#outro").onclick=function(){ ["nome","tel","busca","deixa","obs"].forEach(function(i){$("#"+i).value="";}); carregar(); };
+  var MSG={data_invalida:"Essa data não está disponível.",nome_invalido:"Escreva seu nome.",telefone_invalido:"Confira o telefone, com DDD.",texto_grande:"Algum texto ficou grande demais.",indisponivel:"Este link não está disponível.",viagem_invalida:"Essa viagem não está mais disponível.",lotada:"Essa viagem acabou de lotar. Escolha outra.",muitos_pedidos:"Você já tem pedidos aguardando. Espere o motorista responder."};
+  $("#form").addEventListener("submit",function(ev){
+    ev.preventDefault(); var e=$("#erro"); e.hidden=true;
+    var nome=$("#nome").value.trim(), tel=$("#tel").value.trim();
+    if(nome.length<2){ e.textContent="Escreva seu nome."; e.hidden=false; $("#nome").focus(); return; }
+    if(tel.replace(/\D/g,"").length<10){ e.textContent="Escreva o WhatsApp com DDD."; e.hidden=false; $("#tel").focus(); return; }
+    var b=$("#enviar"); b.disabled=true; b.textContent="Enviando…";
+    sb.rpc("pedir_vaga",{p_dono:u,p_viagem:escolha.id,p_data:escolha.dia,p_nome:nome,p_tel:tel,p_busca:$("#busca").value,p_deixa:$("#deixa").value,p_obs:$("#obs").value}).then(function(r){
+      b.disabled=false; b.textContent="Enviar pedido";
+      if(r.error||r.data!=="ok"){ e.textContent=MSG[r.data]||"Não consegui enviar. Confira a internet e tente de novo."; e.hidden=false; return; }
+      $("#okTxt").textContent=dataTxt(escolha.dia)+" às "+escolha.hora+", "+(escolha.de||"?")+" → "+(escolha.para||"?")+". O motorista vai confirmar pelo seu WhatsApp. A vaga só é sua depois da confirmação.";
+      show("vOk");
+    },function(){ b.disabled=false; b.textContent="Enviar pedido"; e.textContent="Não consegui enviar. Confira a internet e tente de novo."; e.hidden=false; });
+  });
+  carregar();
+})();
+</script>
+</body>
+</html>
