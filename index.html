@@ -714,6 +714,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v15",d:"18/12/2026",t:["Mensagens de WhatsApp mais organizadas: lista de passageiros e agenda dos 7 dias, separadas por dia, viagem e passageiro"]},
     {v:"v14",d:"18/12/2026",t:["Botão “Passar para outro usuário” em cada passageiro: escolhe o usuário e toca na vaga livre dele"]},
     {v:"v13",d:"18/12/2026",t:["Enviar confirmação também para passageiro sem telefone (o WhatsApp abre para escolher o contato)"]},
     {v:"v12",d:"18/12/2026",t:["Campo “Usuário” ao ocupar a vaga, para escolher de quem é a agenda","Atendente também abre a agenda de qualquer usuário"]},
@@ -1030,16 +1031,33 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     function btn(cls,label,fn,icon){ const b=el("button","btn "+cls); b.type="button"; if(icon) b.innerHTML=icon; b.appendChild(document.createTextNode(label)); b.onclick=fn; return b; }
     function linkBtn(cls,label,href,icon){ const a=el("a","btn "+cls); a.href=href; if(href.startsWith("https://")){a.target="_blank";a.rel="noopener";} if(icon) a.innerHTML=icon; a.appendChild(document.createTextNode(label)); return a; }
 
-    function tripListText(t,date){
-      let s="🚕 *"+routeName(t)+"* – "+dayName(date)+" ("+ddmm(date)+") às "+t.hora+"\n";
-      seatsOf(t,date).forEach(({n,p})=>{
-        if(!p){ s+=n+". (livre)\n"; return; }
-        s+=n+". "+p.nome+(p.tel?" – "+p.tel:"")+(p.busca?" | buscar: "+p.busca:"")+(p.deixa?" | deixar: "+p.deixa:"");
-        const v=money(p.valor||t.valor); if(v) s+=" | "+fmtMoney(v)+(p.pago?" (pago)":" (falta pagar)");
-        if(p.obs) s+=" ("+p.obs+")";
-        s+="\n";
+    const NUMEMOJI=["0️⃣","1️⃣","2️⃣","3️⃣","4️⃣","5️⃣","6️⃣","7️⃣","8️⃣","9️⃣"];
+    function paxLinhas(t,date){
+      const seats=seatsOf(t,date); let s="";
+      seats.forEach(({n,p})=>{
+        const e=n<10?NUMEMOJI[n]:n+".";
+        if(!p){ s+=e+" _livre_\n"; return; }
+        s+=e+" *"+p.nome+"*"+(p.tel?"  "+p.tel:"")+"\n";
+        if(p.busca) s+="      📍 "+p.busca+"\n";
+        if(p.deixa) s+="      🏁 "+p.deixa+"\n";
+        const v=money(p.valor||t.valor); if(v) s+="      💰 "+fmtMoney(v)+(p.pago?" ✅ pago":" ⏳ falta pagar")+"\n";
+        if(p.obs) s+="      📝 "+p.obs+"\n";
       });
-      return s;
+      const occ=seats.filter(x=>x.p).length;
+      return s+"👥 "+occ+" de "+seats.length+" vagas\n";
+    }
+    function diaTexto(d){ const nm=DIAS[parse(d).getDay()]; return cap(nm)+", "+ddmm(d)+(d===addDays(0)?" (hoje)":d===addDays(1)?" (amanhã)":""); }
+    function tripListText(t,date){
+      return "🚕 *"+routeName(t)+"*\n📅 "+diaTexto(date)+"  🕒 "+t.hora+"\n━━━━━━━━━━━━━━\n"+paxLinhas(t,date);
+    }
+    function weekListText(){
+      let txt="🚕 *AGENDA DO TÁXI*\nPróximos 7 dias\n", any=false;
+      for(let i=0;i<7;i++){
+        const d=addDays(i); const ts=tripsOn(d).filter(t=>!t.ex); if(!ts.length) continue; any=true;
+        txt+="\n━━━━━━━━━━━━━━\n📅 *"+diaTexto(d).toUpperCase()+"*\n━━━━━━━━━━━━━━\n";
+        ts.forEach((t,k)=>{ txt+=(k?"\n":"")+"🕒 *"+t.hora+"*  "+routeName(t)+"\n"+paxLinhas(t,d); });
+      }
+      return any?txt:null;
     }
 
     function tripCard(t,date,nk){
@@ -1445,9 +1463,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     $("#todayBtn").onclick=()=>{ selected=today(); weekStart=mondayOf(selected); confirmKey=null; render(); };
 
     $("#shareBtn").onclick=()=>{
-      let txt="🚕 *Agenda do Táxi* – próximos 7 dias\n"; let any=false;
-      for(let i=0;i<7;i++){ const d=addDays(i); tripsOn(d).filter(t=>!t.ex).forEach(t=>{ any=true; txt+="\n"+tripListText(t,d); }); }
-      if(!any){ toast("Não há viagens para mandar"); return; }
+      const txt=weekListText();
+      if(!txt){ toast("Não há viagens para mandar"); return; }
       openLink("https://wa.me/?text="+encodeURIComponent(txt));
     };
 
