@@ -363,6 +363,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     <button class="menubtn" id="menuBtn" type="button" aria-label="Abrir menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <div class="brand"><img class="brandlogo" id="brandLogo" alt="" hidden><span class="checker" id="brandChecker" aria-hidden="true"></span><span class="nm">Agenda do Táxi</span></div>
   </header>
+  <div class="banner" id="movBox" hidden><p id="movTxt"></p><button type="button" class="btn" id="movCancel">Cancelar</button></div>
   <div class="banner" id="roNote" hidden><p><strong>Modo consulta.</strong> Você vê a agenda, mas quem edita é o atendente ou o administrador.</p></div>
 
   <div class="field donobox" id="donoBox" hidden>
@@ -713,7 +714,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
-    {v:"v14",d:"18/12/2026",t:["Botão “Passar para outro usuário” em cada viagem, com os passageiros"]},
+    {v:"v14",d:"18/12/2026",t:["Botão “Passar para outro usuário” em cada passageiro: escolhe o usuário e toca na vaga livre dele"]},
     {v:"v13",d:"18/12/2026",t:["Enviar confirmação também para passageiro sem telefone (o WhatsApp abre para escolher o contato)"]},
     {v:"v12",d:"18/12/2026",t:["Campo “Usuário” ao ocupar a vaga, para escolher de quem é a agenda","Atendente também abre a agenda de qualquer usuário"]},
     {v:"v11",d:"18/12/2026",t:["Cada usuário tem a sua própria agenda","Administrador troca de agenda pelo campo “Agenda de”"]},
@@ -1088,7 +1089,6 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       a.appendChild(btn("wa wide","Mandar lista de passageiros",()=>openLink("https://wa.me/?text="+encodeURIComponent(tripListText(t,date))),ICON.wa));
       if(CAN){
       a.appendChild(btn("","Mudar viagem",()=>openTrip(t.id),ICON.edit));
-      if(me.role!=="motorista"&&donosLista.length>1) a.appendChild(btn("fixa wide","Passar para outro usuário",()=>openPassar(t),ICON.swap||ICON.edit));
       a.appendChild(btn("del",isFixa(t)?"Não vai / Parar":"Apagar",()=>{ confirmKey=key; render(); }));
       }
       if(confirmKey===key){
@@ -1257,6 +1257,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
         save(); renderSeat(); render(); toast(np.pago?"Marcado como pago":"Marcado como não pago");
       },ICON.ok));
       if(CAN) a.appendChild(btn("","Mudar dados",()=>openPax(t.id,cur.date,cur.n,true),ICON.edit));
+      if(me.role!=="motorista"&&donosLista.length>1) a.appendChild(btn("fixa wide","Passar para outro usuário",()=>openPassar(t,cur.date,cur.n,p),ICON.edit));
       if(CAN) a.appendChild(btn("del wide","Liberar a vaga",()=>{ seatConfirm=true; renderSeat(); }));
       if(seatConfirm){
         const cf=el("div","confirm");
@@ -1295,6 +1296,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>setPago(b.dataset.v==="1"));
     document.querySelectorAll("[data-sc]").forEach(b=>b.onclick=()=>setScope(b.dataset.sc));
     function openPax(tripId,date,n,editing){
+      if(movendo&&!editing){ concluirMover(getTrip(tripId),date,n); return; }
       cur={tripId,date,n}; paxEdit=editing;
       const t=getTrip(tripId); const s=seatsOf(t,date).find(x=>x.n===n); const p=editing&&s?s.p:null;
       $("#paxTitle").textContent=(editing?"Mudar passageiro · ":"Ocupar ")+"vaga "+n;
@@ -1722,22 +1724,37 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       state.viagens=a.data.map(r=>r.data); state.ocup=Object.fromEntries(b.data.map(r=>[r.chave,r.data]));
       indexSnap(); confirmKey=null; render();
     }
-    function openPassar(t){
-      $("#passSub").textContent=routeName(t)+" às "+t.hora+(isFixa(t)?" · "+t.dias.map(d=>CURTO[d]).join(", "):"")+". A viagem e os passageiros dela saem da agenda atual e vão para a do usuário escolhido.";
+    let movendo=null;
+    function movBanner(){ const b=$("#movBox"); b.hidden=!movendo; if(movendo) $("#movTxt").textContent="Passando "+movendo.p.nome+" para "+movendo.alvo+". Toque numa vaga livre da viagem certa."; }
+    function openPassar(t,date,n,p){
+      $("#passSub").textContent=p.nome+" · vaga "+n+" · "+routeName(t)+" · "+cap(longDate(date))+" às "+t.hora+". Só este dia. Escolha o usuário e depois toque na vaga livre dele.";
       const box=$("#passBtns"); box.textContent=""; $("#passErr").hidden=true;
       donosLista.filter(u=>u.id!==owner).forEach(u=>{
         box.appendChild(btn("wa wide",(u.nome||u.email)+" ("+(ROLE_NOMES[u.role]||u.role)+")",async()=>{
-          try{
-            try{ await queue; }catch(e){}
-            const r1=await sb.from("viagens").update({dono:u.id}).eq("id",t.id); if(r1.error) throw r1.error;
-            const r2=await sb.from("ocupacao").update({dono:u.id}).like("chave",t.id+"@%"); if(r2.error) throw r2.error;
-            state.viagens=state.viagens.filter(x=>x.id!==t.id); Object.keys(state.ocup).forEach(k=>{ if(k.split("@")[0]===t.id) delete state.ocup[k]; });
-            indexSnap(); closeSheets(); render(); toast("Viagem passada para "+(u.nome||u.email));
-          }catch(e){ $("#passErr").textContent="Não consegui passar. Rodou a atualização 4 no Supabase?"; $("#passErr").hidden=false; }
+          movendo={p:JSON.parse(JSON.stringify(p)),src:owner,tripId:t.id,date,n,hasFixo:!!(t.fixos&&t.fixos[n]),alvo:u.nome||u.email};
+          closeSheets(); await carregarDe(u.id); syncDonos(u.id);
+          selected=date; weekStart=mondayOf(date); view="dia"; movBanner(); render(); window.scrollTo(0,0);
         }));
       });
       openSheet("#passSheet");
     }
+    async function concluirMover(t,date,n){
+      const m=movendo; if(!m) return;
+      if(owner===m.src){ toast("Escolha a agenda de outro usuário."); return; }
+      setSeat(t,date,n,m.p,"dia"); save();
+      try{
+        try{ await queue; }catch(e){}
+        const key=m.tripId+"@"+m.date;
+        const r=await sb.from("ocupacao").select("data").eq("chave",key).maybeSingle();
+        const d=(r.data&&r.data.data)||{};
+        if(m.hasFixo) d[m.n]={livre:true}; else delete d[m.n];
+        const w=Object.keys(d).length?await sb.from("ocupacao").upsert({chave:key,data:d,dono:m.src}):await sb.from("ocupacao").delete().eq("chave",key);
+        if(w.error) throw w.error;
+        toast(m.p.nome+" passou para "+m.alvo);
+      }catch(e){ toast(m.p.nome+" entrou na vaga, mas não consegui liberar a vaga antiga. Libere manualmente."); }
+      movendo=null; movBanner(); render();
+    }
+    $("#movCancel").onclick=async()=>{ const s0=movendo&&movendo.src; movendo=null; movBanner(); if(s0){ await carregarDe(s0); syncDonos(s0); } };
     $("#passNo").onclick=()=>closeSheets();
     async function loadDonos(){
       if(me.role!=="admin"&&me.role!=="atendente") return;
