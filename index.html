@@ -594,6 +594,17 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   </div>
 </section>
 
+<!-- Confirmação da vaga -->
+<section class="sheet" id="confSheet" hidden aria-labelledby="confTitle">
+  <div class="inner">
+    <h2 id="confTitle">Vaga ocupada!</h2>
+    <p class="sub" id="confSub"></p>
+    <div class="card"><div class="secao" style="margin:0">Mensagem que será enviada</div><div class="txt" id="confMsg"></div></div>
+    <div class="actions" id="confBtns"></div>
+    <div class="formbtns" style="grid-template-columns:1fr"><button type="button" class="btn" id="confNo">Agora não</button></div>
+  </div>
+</section>
+
 <!-- Como usar -->
 <section class="sheet" id="ajudaSheet" hidden aria-labelledby="ajudaTitle">
   <div class="inner">
@@ -1168,7 +1179,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       if(p.tel){
         a.appendChild(linkBtn("call","Ligar","tel:"+digits(p.tel),ICON.call));
         a.appendChild(linkBtn("wa","WhatsApp","https://wa.me/"+waNumber(p.tel),ICON.wa));
-        const msg="Olá, "+p.nome.split(" ")[0]+"! Confirmando sua vaga na viagem "+routeName(t)+", "+DIAS[wday(cur.date)]+" ("+ddmm(cur.date)+") às "+t.hora+"."+(p.busca?" Vou te buscar em: "+p.busca+".":"")+(v?" Valor: "+fmtMoney(v)+".":"")+" Qualquer mudança me avise.";
+        const msg=msgConfirmacao(t,cur.date,cur.n,p,s.fixo);
         const cb=linkBtn("wa wide","Mandar confirmação da vaga","https://wa.me/"+waNumber(p.tel)+"?text="+encodeURIComponent(msg),ICON.wa);
         a.appendChild(cb);
       }
@@ -1243,7 +1254,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       setSeat(t,cur.date,cur.n,p,isFixa(t)?scope:"dia");
       if(t.ex) delete t.ex;
       save(); closeSheets(); render();
-      toast(nome+" na vaga "+cur.n+(isFixa(t)&&scope==="sempre"?" toda semana":""));
+      if(!paxEdit && p.tel) openConf(t,cur.date,cur.n,p,isFixa(t)&&scope==="sempre");
+      else toast(nome+" na vaga "+cur.n+(isFixa(t)&&scope==="sempre"?" toda semana":"")+(paxEdit?"":" · sem telefone, não dá para mandar confirmação"));
     });
 
     // ---------- viagem: formulário ----------
@@ -1563,6 +1575,31 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     $("#usersBack").onclick=()=>{ closeSheets(); render(); };
     if(me.role==="admin") loadUsers();
 
+    // ---------- confirmação da vaga pelo WhatsApp ----------
+    function msgConfirmacao(t,date,n,p,fixo){
+      const v=money(p.valor||t.valor);
+      let m="Olá, "+p.nome.split(" ")[0]+"! ✅ Sua vaga está confirmada.\n\n";
+      m+="🚕 Viagem: "+routeName(t)+"\n";
+      m+="📅 "+cap(DIAS[wday(date)])+", "+ddmm(date)+" às "+t.hora+(fixo?" (toda semana)":"")+"\n";
+      m+="💺 Vaga: "+n+"\n";
+      if(p.busca) m+="📍 Vou te buscar em: "+p.busca+"\n";
+      if(p.deixa) m+="🏁 Destino: "+p.deixa+"\n";
+      if(v) m+="💰 Valor: "+fmtMoney(v)+(p.pago?" (já pago)":" (a pagar)")+"\n";
+      if(p.obs) m+="📝 Obs.: "+p.obs+"\n";
+      m+="\nQualquer mudança, é só me avisar. Obrigado!";
+      return m;
+    }
+    function openConf(t,date,n,p,fixo){
+      const msg=msgConfirmacao(t,date,n,p,fixo);
+      $("#confTitle").textContent="Vaga ocupada!";
+      $("#confSub").textContent=p.nome+" · vaga "+n+" · "+routeName(t)+" · "+cap(longDate(date))+" às "+t.hora;
+      $("#confMsg").textContent=msg;
+      const box=$("#confBtns"); box.textContent="";
+      box.appendChild(linkBtn("wa wide","Mandar confirmação no WhatsApp","https://wa.me/"+waNumber(p.tel)+"?text="+encodeURIComponent(msg),ICON.wa));
+      $("#toast").hidden=true; openSheet("#confSheet");
+    }
+    $("#confNo").onclick=()=>{ closeSheets(); render(); };
+
     // ---------- como usar (aparece no primeiro acesso) ----------
     const AJ_EDIT=[
       ["Criar uma viagem","Toque no botão amarelo “+ Nova viagem”. Escolha de onde sai e para onde vai, o horário, o dia e quantas vagas tem o carro. Se a viagem se repete, escolha “Fixa, toda semana” e marque os dias."],
@@ -1570,7 +1607,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       ["Passageiro que vai toda semana","Em viagem fixa, escolha “Toda semana nesta vaga”. O passageiro aparece sozinho em todos os dias dessa viagem, com a marca “Fixo”."],
       ["Pagamento","Toque na vaga ocupada e depois em “Marcar como pago”. Quem ainda não pagou fica com “Falta pagar”."],
       ["Liberar a vaga, mudar ou apagar","Na vaga: “Liberar a vaga” ou “Mudar dados”. Na viagem: “Mudar viagem” ou “Apagar”. Na viagem fixa, “Não vai / Parar” deixa você tirar só aquele dia ou parar de vez."],
-      ["Mandar no WhatsApp","Cada viagem tem o botão “Mandar lista de passageiros”. Embaixo, “Mandar a agenda no WhatsApp” envia os próximos 7 dias. Dentro de cada passageiro dá para mandar a confirmação da vaga."]
+      ["Mandar no WhatsApp","Cada viagem tem o botão “Mandar lista de passageiros”. Embaixo, “Mandar a agenda no WhatsApp” envia os próximos 7 dias. Ao ocupar uma vaga com telefone, o app oferece mandar a confirmação para o passageiro, com rota, dia, hora, vaga, onde buscar e valor."]
     ];
     const AJ_ADMIN=[
       ["Usuários (só administrador)","Menu → Usuários. Digite o e-mail da pessoa, escolha o papel e toque em Convidar. Quando ela criar a conta com esse e-mail, já entra liberada. Quem criar conta sem convite fica “Aguardando”, e você libera ali mesmo escolhendo o papel."],
