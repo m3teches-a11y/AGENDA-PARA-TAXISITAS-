@@ -198,8 +198,9 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
 .mitem svg{width:26px;height:26px;flex:none}
 .mitem.sair{color:var(--danger);margin-top:auto}
 .msep{height:1px;background:var(--line);margin:6px 0}
-.verapp{margin:auto 0 0;padding:0 12px;color:var(--muted);font-size:14px}
-.verapp + .mitem.sair{margin-top:0}
+.verbtn{margin-top:auto;min-height:48px;font-size:16px;color:var(--muted)}
+.devapp{margin:-6px 0 6px;padding:0 12px;color:var(--muted);font-size:14px}
+.verbtn + .devapp + .mitem.sair{margin-top:0}
 .tema{padding:6px 12px 4px}
 .tema .lb{display:flex;align-items:center;gap:14px;font-size:20px;font-weight:700;margin-bottom:8px}
 .tema .lb svg{width:26px;height:26px;flex:none}
@@ -303,6 +304,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     <button class="btn primary" id="authGo" type="submit" style="min-height:62px;font-size:21px">Entrar</button>
     <button class="linkbtn" id="authSwap" type="button">Não tenho conta. Criar conta</button>
     <button class="linkbtn" id="authForgot" type="button">Esqueci minha senha</button>
+    <p class="devapp" style="text-align:center">Desenvolvido por João Victor</p>
   </form>
 </div>
 
@@ -352,7 +354,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       <button type="button" data-tema="escuro" aria-pressed="false">Escuro</button>
     </div>
   </div>
-  <p class="verapp" id="verApp"></p>
+  <button class="mitem verbtn" type="button" data-go="versoes" id="verApp"></button>
+  <p class="devapp">Desenvolvido por João Victor</p>
   <button class="mitem sair" type="button" data-go="sair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>Sair</button>
 </nav>
 <div class="wrap">
@@ -616,6 +619,17 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   </div>
 </section>
 
+<!-- Versões -->
+<section class="sheet" id="versSheet" hidden aria-labelledby="versTitle">
+  <div class="inner">
+    <h2 id="versTitle">Versões e novidades</h2>
+    <p class="sub" id="versSub"></p>
+    <div class="list" id="versBody"></div>
+    <p class="devapp" style="text-align:center;margin:4px 0">Desenvolvido por João Victor</p>
+    <div class="formbtns" style="grid-template-columns:1fr"><button type="button" class="btn" id="versOk">Voltar</button></div>
+  </div>
+</section>
+
 <!-- Como usar -->
 <section class="sheet" id="ajudaSheet" hidden aria-labelledby="ajudaTitle">
   <div class="inner">
@@ -679,7 +693,19 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_URL = "https://aillyaxcmqnvcmqkegpm.supabase.co";
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
-  let appLogo = null; const LOGO_PADRAO = "logo.png"; const APP_VERSAO = "v9 · 18/12/2026";
+  let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v10",d:"18/12/2026",t:["Lista de versões e novidades no menu","Nome do desenvolvedor no app"]},
+    {v:"v9",d:"18/12/2026",t:["O app se atualiza sozinho ao abrir","Número da versão no menu"]},
+    {v:"v8",d:"18/12/2026",t:["Rota até o passageiro: escolha entre Waze e Google Maps, para buscar e para deixar"]},
+    {v:"v7",d:"18/12/2026",t:["Botão “Buscar nos contatos do celular” ao ocupar uma vaga (Android)"]},
+    {v:"v6",d:"18/12/2026",t:["Botão verde “Enviar confirmação” ao ocupar a vaga"]},
+    {v:"v5",d:"18/12/2026",t:["Confirmação do agendamento: mensagem pronta no WhatsApp com rota, dia, hora, vaga, endereço e valor"]},
+    {v:"v4",d:"18/12/2026",t:["Instruções de uso no primeiro login, por tipo de usuário","Item “Como usar” no menu"]},
+    {v:"v3",d:"18/12/2026",t:["Logo do táxi e novo ícone de instalação","Tema claro e escuro"]},
+    {v:"v2",d:"18/12/2026",t:["Ver a agenda por dia, semana ou mês","Administrador escolhe quais viagens cada motorista vê","Logo do app e logo de cada usuário"]},
+    {v:"v1",d:"18/12/2026",t:["Login e senha, com administrador, atendente e motorista","Menu, sugestões e agenda salva na nuvem","Instalável no celular"]}
+  ];
+  const APP_VERSAO = VERSOES[0].v+" · "+VERSOES[0].d;
   const ROLE_LABEL = {admin:"Administrador",atendente:"Atendente",motorista:"Motorista",pendente:"Aguardando aprovação"};
 
   if(!window.supabase){ document.body.innerHTML='<p style="padding:24px;font:19px sans-serif">Não consegui abrir o app. Confira a internet e atualize a página.</p>'; return; }
@@ -1423,11 +1449,12 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       else if(w==="fixas"){ confirmKey=null; renderFixas(); openSheet("#fixasSheet"); }
       else if(w==="sug") openSug();
       else if(w==="ajuda") openAjuda(false);
+      else if(w==="versoes") openVersoes();
       else if(w==="perfil") openPerfil();
       else if(w==="users") openUsers();
       else if(w==="sair") signOut();
     }
-    $("#mUsers").hidden = me.role!=="admin"; $("#verApp").textContent="Versão "+APP_VERSAO;
+    $("#mUsers").hidden = me.role!=="admin"; $("#verApp").textContent="Versão "+APP_VERSAO+" · novidades";
     $("#roNote").hidden = CAN;
     $("#newBtn").parentElement.hidden = !CAN;
     $("#fixasNew").hidden = !CAN;
@@ -1653,6 +1680,15 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       $("#toast").hidden=true; openSheet("#confSheet");
     }
     $("#confNo").onclick=()=>{ closeSheets(); render(); };
+
+    // ---------- versões ----------
+    function openVersoes(){
+      $("#versSub").textContent="Você está na versão "+APP_VERSAO+".";
+      const box=$("#versBody"); box.textContent="";
+      VERSOES.forEach((x,i)=>{ const c=el("article","card"); const h=el("div","tags"); h.appendChild(el("span","tag "+(i===0?"ok":"free"),x.v)); if(i===0) h.appendChild(el("span","tag nx","Atual")); h.appendChild(el("span","mail",x.d)); c.appendChild(h); x.t.forEach(t=>c.appendChild(el("div","txt","• "+t))); box.appendChild(c); });
+      openSheet("#versSheet");
+    }
+    $("#versOk").onclick=()=>{ closeSheets(); render(); };
 
     // ---------- como usar (aparece no primeiro acesso) ----------
     const AJ_EDIT=[
