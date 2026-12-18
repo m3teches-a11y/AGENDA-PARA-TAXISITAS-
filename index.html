@@ -109,6 +109,7 @@ header.top{padding-top:16px;display:flex;align-items:center;justify-content:spac
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-weight:700;font-size:18px;text-decoration:none;color:var(--fg);padding:8px 10px;text-align:center}
 .btn.call{border-color:var(--fg)}
 .btn.wa{border-color:var(--wa);color:var(--wa)}
+.btn.wafill{background:#128C4A;border-color:#128C4A;color:#fff;min-height:66px;font-size:21px}
 .btn.okb{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
 .btn.del{color:var(--danger);border-color:var(--danger-bg)}
 .btn.primary{background:var(--taxi);border-color:var(--taxi);color:var(--taxi-ink)}
@@ -599,7 +600,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   <div class="inner">
     <h2 id="confTitle">Vaga ocupada!</h2>
     <p class="sub" id="confSub"></p>
-    <div class="card"><div class="secao" style="margin:0">Mensagem que será enviada</div><div class="txt" id="confMsg"></div></div>
+    <div class="card"><div class="secao" style="margin:0">Mensagem para o passageiro</div><div class="txt" id="confMsg"></div></div>
     <div class="actions" id="confBtns"></div>
     <div class="formbtns" style="grid-template-columns:1fr"><button type="button" class="btn" id="confNo">Agora não</button></div>
   </div>
@@ -1180,7 +1181,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
         a.appendChild(linkBtn("call","Ligar","tel:"+digits(p.tel),ICON.call));
         a.appendChild(linkBtn("wa","WhatsApp","https://wa.me/"+waNumber(p.tel),ICON.wa));
         const msg=msgConfirmacao(t,cur.date,cur.n,p,s.fixo);
-        const cb=linkBtn("wa wide","Mandar confirmação da vaga","https://wa.me/"+waNumber(p.tel)+"?text="+encodeURIComponent(msg),ICON.wa);
+        const cb=linkBtn("wa wide","Enviar confirmação da vaga","https://wa.me/"+waNumber(p.tel)+"?text="+encodeURIComponent(msg),ICON.wa);
         a.appendChild(cb);
       }
       if(CAN) a.appendChild(btn(p.pago?"":"okb", p.pago?"Desmarcar pago":"Marcar como pago",()=>{
@@ -1595,7 +1596,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       $("#confSub").textContent=p.nome+" · vaga "+n+" · "+routeName(t)+" · "+cap(longDate(date))+" às "+t.hora;
       $("#confMsg").textContent=msg;
       const box=$("#confBtns"); box.textContent="";
-      box.appendChild(linkBtn("wa wide","Mandar confirmação no WhatsApp","https://wa.me/"+waNumber(p.tel)+"?text="+encodeURIComponent(msg),ICON.wa));
+      box.appendChild(linkBtn("wafill wide","Enviar confirmação","https://wa.me/"+waNumber(p.tel)+"?text="+encodeURIComponent(msg),ICON.wa));
       $("#toast").hidden=true; openSheet("#confSheet");
     }
     $("#confNo").onclick=()=>{ closeSheets(); render(); };
