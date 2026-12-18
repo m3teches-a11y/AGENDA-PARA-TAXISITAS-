@@ -632,7 +632,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_URL = "https://aillyaxcmqnvcmqkegpm.supabase.co";
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
-  let appLogo = null;
+  let appLogo = null; const LOGO_PADRAO = "logo.png";
   const ROLE_LABEL = {admin:"Administrador",atendente:"Atendente",motorista:"Motorista",pendente:"Aguardando aprovação"};
 
   if(!window.supabase){ document.body.innerHTML='<p style="padding:24px;font:19px sans-serif">Não consegui abrir o app. Confira a internet e atualize a página.</p>'; return; }
@@ -708,8 +708,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   function paintBrand(){
     document.querySelectorAll(".bigbrand").forEach(b=>{
       let img=b.querySelector("img.brandlogo"); const ck=b.querySelector(".checker");
-      if(appLogo){ if(!img){ img=document.createElement("img"); img.className="brandlogo"; img.alt=""; b.insertBefore(img,b.firstChild); } img.src=appLogo; if(ck) ck.hidden=true; }
-      else { if(img) img.remove(); if(ck) ck.hidden=false; }
+      { if(!img){ img=document.createElement("img"); img.className="brandlogo"; img.alt=""; b.insertBefore(img,b.firstChild); } img.src=appLogo||LOGO_PADRAO; if(ck) ck.hidden=true; }
     });
   }
 
@@ -764,7 +763,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   });
 
   (async function init(){
-    setMode("login");
+    setMode("login"); paintBrand();
     if(/type=recovery/.test(location.hash+location.search)) recovering=true;
     try{
       const {data:cfg}=await sb.from("config").select("valor").eq("chave","logo_app").maybeSingle();
@@ -1371,8 +1370,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     function paintMe(){
       $("#meNome").textContent=me.nome||me.email; $("#meRole").textContent=ROLE_NOMES[me.role]||me.role;
       const pintar=(i,p,url)=>{ const img=$(i), ph=$(p); img.hidden=!url; ph.hidden=!!url; if(url) img.src=url; else img.removeAttribute("src"); };
-      pintar("#meLogo","#mePh",me.logo_url||appLogo); pintar("#brandLogo","#brandChecker",me.logo_url||appLogo);
-      pintar("#perfilLogo","#perfilPh",me.logo_url); pintar("#appLogoImg","#appLogoPh",appLogo);
+      pintar("#meLogo","#mePh",me.logo_url||appLogo||LOGO_PADRAO); pintar("#brandLogo","#brandChecker",me.logo_url||appLogo||LOGO_PADRAO);
+      pintar("#perfilLogo","#perfilPh",me.logo_url); pintar("#appLogoImg","#appLogoPh",appLogo||LOGO_PADRAO);
       $("#appLogoBox").hidden=me.role!=="admin";
     }
     paintMe();

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <pattern id="xadrez" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect width="32" height="32" fill="#F5B800"/>
+      <rect width="16" height="16" fill="#15171C"/>
+      <rect x="16" y="16" width="16" height="16" fill="#15171C"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" fill="#F5B800"/>
+  <!-- placa no teto -->
+  <rect x="216" y="166" width="80" height="38" rx="9" fill="#15171C"/>
+  <rect x="226" y="174" width="60" height="22" rx="5" fill="#F5B800"/>
+  <rect x="236" y="181" width="40" height="8" rx="2" fill="#15171C"/>
+  <!-- cabine -->
+  <path d="M160 288 L196 208 Q200 200 210 200 L302 200 Q312 200 316 208 L352 288 Z" fill="#15171C"/>
+  <path d="M182 280 L210 218 L248 218 L248 280 Z" fill="#FFFFFF"/>
+  <path d="M264 218 L302 218 L330 280 L264 280 Z" fill="#FFFFFF"/>
+  <!-- carroceria -->
+  <path d="M82 292 Q82 276 100 276 L412 276 Q430 276 430 292 L430 350 Q430 366 414 366 L98 366 Q82 366 82 350 Z" fill="#15171C"/>
+  <!-- faixa xadrez -->
+  <rect x="82" y="304" width="348" height="32" fill="url(#xadrez)"/>
+  <rect x="82" y="304" width="348" height="32" fill="none" stroke="#15171C" stroke-width="0"/>
+  <!-- faróis -->
+  <rect x="410" y="284" width="20" height="14" rx="4" fill="#F5B800"/>
+  <rect x="82" y="284" width="16" height="14" rx="4" fill="#E0482F"/>
+  <!-- rodas -->
+  <circle cx="156" cy="368" r="44" fill="#15171C"/>
+  <circle cx="156" cy="368" r="22" fill="#F5B800"/>
+  <circle cx="156" cy="368" r="8" fill="#15171C"/>
+  <circle cx="356" cy="368" r="44" fill="#15171C"/>
+  <circle cx="356" cy="368" r="22" fill="#F5B800"/>
+  <circle cx="356" cy="368" r="8" fill="#15171C"/>
+  <!-- chão -->
+  <rect x="64" y="424" width="384" height="12" rx="6" fill="#15171C" opacity=".9"/>
+</svg>

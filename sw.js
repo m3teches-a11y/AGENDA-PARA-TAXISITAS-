@@ -1,6 +1,6 @@
 // Guarda o "esqueleto" do app para abrir rápido. Os dados da agenda sempre vêm da internet.
-const CACHE = "agenda-taxi-v2";
-const ARQUIVOS = ["./", "index.html", "supabase.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const CACHE = "agenda-taxi-v3";
+const ARQUIVOS = ["./", "index.html", "supabase.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "logo.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
