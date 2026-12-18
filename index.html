@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Agenda do Táxi</title>
 <meta name="theme-color" content="#F5B800">
+<script>/* tema escolhido pelo usuário: aplica antes de desenhar a tela */try{var t=localStorage.getItem("tema");if(t==="claro")document.documentElement.dataset.theme="light";else if(t==="escuro")document.documentElement.dataset.theme="dark";}catch(e){}</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Agenda Táxi">
@@ -20,19 +21,19 @@
 :root{
   --bg:#EEF0EC; --surface:#FFFFFF; --fg:#15171C; --muted:#5A5F66; --line:#D5D8D2;
   --taxi:#F5B800; --taxi-ink:#15171C; --ok:#1E7A46; --ok-bg:#E2F2E8; --danger:#B42318; --danger-bg:#FCE7E5;
-  --wa:#128C4A; --note:#FFF5D1; --fixa:#1D4ED8; --fixa-bg:#E3EAFD; --seat:#F6F7F4;
+  --wa:#128C4A; --note:#FFF5D1; --fixa:#1D4ED8; --fixa-bg:#E3EAFD; --seat:#F6F7F4; --on-ok:#fff; --on-danger:#fff; --on-fixa:#fff; color-scheme:light;
   --f-body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --f-num:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#101215; --surface:#1B1E23; --fg:#F2F2EE; --muted:#A7ABB2; --line:#33373E;
   --taxi:#F5B800; --taxi-ink:#15171C; --ok:#5CCB8A; --ok-bg:#16301F; --danger:#FF8A7E; --danger-bg:#3A1A17;
-  --wa:#4FD08A; --note:#3A3216; --fixa:#8FB0FF; --fixa-bg:#1C2747; --seat:#23272D; color-scheme:dark;
+  --wa:#4FD08A; --note:#3A3216; --fixa:#8FB0FF; --fixa-bg:#1C2747; --seat:#23272D; --on-ok:#0E1A13; --on-danger:#2A0D0A; --on-fixa:#0F1730; color-scheme:dark;
 }}
 :root[data-theme="dark"]{
   --bg:#101215; --surface:#1B1E23; --fg:#F2F2EE; --muted:#A7ABB2; --line:#33373E;
   --taxi:#F5B800; --taxi-ink:#15171C; --ok:#5CCB8A; --ok-bg:#16301F; --danger:#FF8A7E; --danger-bg:#3A1A17;
-  --wa:#4FD08A; --note:#3A3216; --fixa:#8FB0FF; --fixa-bg:#1C2747; --seat:#23272D; color-scheme:dark;
+  --wa:#4FD08A; --note:#3A3216; --fixa:#8FB0FF; --fixa-bg:#1C2747; --seat:#23272D; --on-ok:#0E1A13; --on-danger:#2A0D0A; --on-fixa:#0F1730; color-scheme:dark;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -58,7 +59,7 @@ header.top{padding-top:16px;display:flex;align-items:center;justify-content:spac
 .day .dn{font-family:var(--f-num);font-weight:700;font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
 .day .ct{min-height:22px;border-radius:11px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .day .ct.has{background:var(--taxi);color:var(--taxi-ink)}
-.day .ct.full{background:var(--ok);color:#fff}
+.day .ct.full{background:var(--ok);color:var(--on-ok)}
 .day.today .dn{text-decoration:underline;text-decoration-color:var(--taxi);text-decoration-thickness:4px;text-underline-offset:4px}
 .day[aria-pressed="true"]{background:var(--fg)}
 .day[aria-pressed="true"] .wd,.day[aria-pressed="true"] .dn{color:var(--bg)}
@@ -88,7 +89,7 @@ header.top{padding-top:16px;display:flex;align-items:center;justify-content:spac
 .tag.ok{background:var(--ok-bg);color:var(--ok)}
 .tag.fx{background:var(--fixa-bg);color:var(--fixa)}
 .tag.free{background:var(--seat);color:var(--fg);border:1px solid var(--line)}
-.tag.full{background:var(--ok);color:#fff}
+.tag.full{background:var(--ok);color:var(--on-ok)}
 
 .car{border:2px solid var(--line);border-radius:28px 28px 16px 16px;padding:12px 10px 10px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
 .carrow{display:grid;gap:8px}
@@ -112,7 +113,7 @@ header.top{padding-top:16px;display:flex;align-items:center;justify-content:spac
 .btn.del{color:var(--danger);border-color:var(--danger-bg)}
 .btn.primary{background:var(--taxi);border-color:var(--taxi);color:var(--taxi-ink)}
 .btn.dark{background:var(--fg);border-color:var(--fg);color:var(--bg)}
-.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:var(--on-danger)}
 .btn.fixa{border-color:var(--fixa);color:var(--fixa)}
 .btn.wide{grid-column:1/-1}
 .btn svg{width:22px;height:22px;flex:none}
@@ -151,8 +152,8 @@ header.top{padding-top:16px;display:flex;align-items:center;justify-content:spac
 .chips.seven button{font-size:16px;min-height:58px;padding:0 2px}
 .chips.six button{font-family:var(--f-num);font-size:26px}
 .chips button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
-.chips.seven button[aria-pressed="true"]{background:var(--fixa);border-color:var(--fixa);color:#fff}
-.chips.pay button[data-v="1"][aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.chips.seven button[aria-pressed="true"]{background:var(--fixa);border-color:var(--fixa);color:var(--on-fixa)}
+.chips.pay button[data-v="1"][aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:var(--on-ok)}
 .inline{display:flex;gap:8px;align-items:stretch}
 .inline input{flex:1;min-width:0}
 .swap{flex:none;width:56px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-size:24px;font-weight:700}
@@ -196,6 +197,10 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
 .mitem svg{width:26px;height:26px;flex:none}
 .mitem.sair{color:var(--danger);margin-top:auto}
 .msep{height:1px;background:var(--line);margin:6px 0}
+.tema{padding:6px 12px 4px}
+.tema .lb{display:flex;align-items:center;gap:14px;font-size:20px;font-weight:700;margin-bottom:8px}
+.tema .lb svg{width:26px;height:26px;flex:none}
+.tema .viewtabs button{min-height:48px;font-size:17px}
 .ph{display:block}
 .ph.checker{background:conic-gradient(var(--fg) 25%,var(--taxi) 0 50%,var(--fg) 0 75%,var(--taxi) 0) 0 0/14px 14px}
 
@@ -254,7 +259,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
 .mcell .dn{font-family:var(--f-num);font-weight:700;font-size:24px;line-height:1;font-variant-numeric:tabular-nums}
 .mcell .ct{min-height:20px;border-radius:10px;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .mcell .ct.has{background:var(--taxi);color:var(--taxi-ink)}
-.mcell .ct.full{background:var(--ok);color:#fff}
+.mcell .ct.full{background:var(--ok);color:var(--on-ok)}
 .mcell.today{border:3px solid var(--taxi)}
 .mcell.past .dn{color:var(--muted)}
 .mcell.sel{background:var(--fg)}
@@ -331,6 +336,15 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   <button class="mitem" type="button" data-go="sug"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>Sugestões</button>
   <button class="mitem" type="button" data-go="users" id="mUsers" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Usuários<span class="tag nx" id="mUsersN" hidden style="margin-left:auto"></span></button>
   <button class="mitem" type="button" data-go="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Meu perfil e logo</button>
+  <div class="msep"></div>
+  <div class="tema">
+    <div class="lb" id="temaLb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>Tema</div>
+    <div class="viewtabs" role="group" aria-labelledby="temaLb" id="temaTabs">
+      <button type="button" data-tema="auto" aria-pressed="true">Automático</button>
+      <button type="button" data-tema="claro" aria-pressed="false">Claro</button>
+      <button type="button" data-tema="escuro" aria-pressed="false">Escuro</button>
+    </div>
+  </div>
   <button class="mitem sair" type="button" data-go="sair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>Sair</button>
 </nav>
 <div class="wrap">
@@ -1353,6 +1367,14 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     function menu(open){ drawer.classList.toggle("open",open); drawer.setAttribute("aria-hidden",String(!open)); scrim.hidden=!open; if(open) drawer.querySelector("button").focus(); }
     $("#menuBtn").onclick=()=>menu(true); scrim.onclick=()=>menu(false);
     document.addEventListener("keydown",e=>{ if(e.key==="Escape") menu(false); });
+    function aplicaTema(t){
+      const r=document.documentElement;
+      if(t==="claro") r.dataset.theme="light"; else if(t==="escuro") r.dataset.theme="dark"; else delete r.dataset.theme;
+      $("#temaTabs").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tema===t)));
+    }
+    let temaAtual="auto"; try{ temaAtual=localStorage.getItem("tema")||"auto"; }catch(e){}
+    aplicaTema(temaAtual);
+    $("#temaTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{ try{ localStorage.setItem("tema",b.dataset.tema); }catch(e){} aplicaTema(b.dataset.tema); });
     drawer.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ menu(false); go(b.dataset.go); });
     function go(w){
       if(w==="agenda"){ closeSheets(); render(); window.scrollTo(0,0); }
