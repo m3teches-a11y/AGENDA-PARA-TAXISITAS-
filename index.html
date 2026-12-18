@@ -335,6 +335,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   <button class="mitem" type="button" data-go="fixas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>Viagens fixas</button>
   <button class="mitem" type="button" data-go="sug"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>Sugestões</button>
   <button class="mitem" type="button" data-go="users" id="mUsers" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Usuários<span class="tag nx" id="mUsersN" hidden style="margin-left:auto"></span></button>
+  <button class="mitem" type="button" data-go="ajuda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Como usar</button>
   <button class="mitem" type="button" data-go="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Meu perfil e logo</button>
   <div class="msep"></div>
   <div class="tema">
@@ -590,6 +591,16 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     <button class="btn" id="pfSenhaSave" type="button">Trocar senha</button>
     <p class="err" id="pfErr" hidden></p>
     <div class="formbtns" style="grid-template-columns:1fr"><button type="button" class="btn" id="perfilBack">Voltar</button></div>
+  </div>
+</section>
+
+<!-- Como usar -->
+<section class="sheet" id="ajudaSheet" hidden aria-labelledby="ajudaTitle">
+  <div class="inner">
+    <h2 id="ajudaTitle">Como usar</h2>
+    <p class="sub" id="ajudaSub"></p>
+    <div class="list" id="ajudaBody"></div>
+    <div class="formbtns" style="grid-template-columns:1fr"><button type="button" class="btn primary" id="ajudaOk">Entendi</button></div>
   </div>
 </section>
 
@@ -1380,6 +1391,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       if(w==="agenda"){ closeSheets(); render(); window.scrollTo(0,0); }
       else if(w==="fixas"){ confirmKey=null; renderFixas(); openSheet("#fixasSheet"); }
       else if(w==="sug") openSug();
+      else if(w==="ajuda") openAjuda(false);
       else if(w==="perfil") openPerfil();
       else if(w==="users") openUsers();
       else if(w==="sair") signOut();
@@ -1550,6 +1562,51 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     });
     $("#usersBack").onclick=()=>{ closeSheets(); render(); };
     if(me.role==="admin") loadUsers();
+
+    // ---------- como usar (aparece no primeiro acesso) ----------
+    const AJ_EDIT=[
+      ["Criar uma viagem","Toque no botão amarelo “+ Nova viagem”. Escolha de onde sai e para onde vai, o horário, o dia e quantas vagas tem o carro. Se a viagem se repete, escolha “Fixa, toda semana” e marque os dias."],
+      ["Colocar um passageiro","Toque numa vaga tracejada (livre). Escreva o nome, o telefone e onde buscar e deixar. Clientes antigos aparecem ao digitar o nome e o app preenche o resto."],
+      ["Passageiro que vai toda semana","Em viagem fixa, escolha “Toda semana nesta vaga”. O passageiro aparece sozinho em todos os dias dessa viagem, com a marca “Fixo”."],
+      ["Pagamento","Toque na vaga ocupada e depois em “Marcar como pago”. Quem ainda não pagou fica com “Falta pagar”."],
+      ["Liberar a vaga, mudar ou apagar","Na vaga: “Liberar a vaga” ou “Mudar dados”. Na viagem: “Mudar viagem” ou “Apagar”. Na viagem fixa, “Não vai / Parar” deixa você tirar só aquele dia ou parar de vez."],
+      ["Mandar no WhatsApp","Cada viagem tem o botão “Mandar lista de passageiros”. Embaixo, “Mandar a agenda no WhatsApp” envia os próximos 7 dias. Dentro de cada passageiro dá para mandar a confirmação da vaga."]
+    ];
+    const AJ_ADMIN=[
+      ["Usuários (só administrador)","Menu → Usuários. Digite o e-mail da pessoa, escolha o papel e toque em Convidar. Quando ela criar a conta com esse e-mail, já entra liberada. Quem criar conta sem convite fica “Aguardando”, e você libera ali mesmo escolhendo o papel."],
+      ["Os papéis","Administrador faz tudo. Atendente cria e edita viagens e passageiros. Motorista só consulta. Para bloquear alguém, use “Desativar acesso”."],
+      ["Quem vê cada viagem","Para cada motorista, escolha “Ver só as escolhidas”. Daí, ao criar ou mudar uma viagem, marque quais motoristas podem ver. Quem está como “Vê todas” enxerga tudo."],
+      ["Sugestões e logo","Em Sugestões você aprova ou recusa o que os usuários pedem. Em Meu perfil e logo você troca a logo do app, que todos veem."]
+    ];
+    const AJ_MOT=[
+      ["Modo consulta","Você vê a agenda e os dados dos passageiros, mas não altera nada. Se faltar alguma viagem para você, fale com o administrador."]
+    ];
+    const AJ_TODOS=[
+      ["Menu","Toque no botão ☰ no canto de cima para abrir o menu: Agenda, Viagens fixas, Sugestões, Como usar, Meu perfil e Sair."],
+      ["Ver por dia, semana ou mês","Use os botões Dia, Semana e Mês. No Mês, toque num dia para abrir. O número embaixo do dia mostra as vagas ocupadas e o total, como 2/4."],
+      ["O carro e as vagas","Cada viagem mostra um carro com o motorista e as vagas numeradas. Vaga com nome está ocupada. Vaga tracejada está livre. Toque numa vaga ocupada para ver telefone, onde buscar e onde deixar. Dali dá para ligar ou chamar no WhatsApp."],
+      ["Entrar uma vez só","O app lembra de você neste aparelho. Só vai pedir a senha de novo se você tocar em Sair."],
+      ["Instalar como aplicativo","Android (Chrome): toque nos três pontinhos e depois em “Instalar app”. iPhone (Safari): toque em Compartilhar e depois em “Adicionar à Tela de Início”. O ícone do táxi vai aparecer no seu celular."],
+      ["Quer mudar alguma coisa?","Menu → Sugestões. Escreva o que você gostaria e o administrador analisa."]
+    ];
+    function ajudaItens(){
+      if(me.role==="admin") return AJ_EDIT.concat(AJ_ADMIN,AJ_TODOS);
+      if(me.role==="atendente") return AJ_EDIT.concat(AJ_TODOS);
+      return AJ_MOT.concat(AJ_TODOS);
+    }
+    const AJ_KEY="agenda-ajuda-v1-"+me.id;
+    function ajVisto(){ try{ return localStorage.getItem(AJ_KEY)==="1"; }catch(e){ return false; } }
+    function ajMarcar(){ try{ localStorage.setItem(AJ_KEY,"1"); }catch(e){} }
+    function openAjuda(primeira){
+      $("#ajudaTitle").textContent=primeira?"Bem-vindo à Agenda do Táxi":"Como usar";
+      $("#ajudaSub").textContent=primeira?"Veja rapidinho como funciona. Você pode ler de novo em Menu → Como usar.":"Seu papel: "+ROLE_NOMES[me.role]+".";
+      $("#ajudaOk").textContent=primeira?"Entendi, vamos começar":"Voltar";
+      const box=$("#ajudaBody"); box.textContent="";
+      ajudaItens().forEach(([t,d],i)=>{ const c=el("article","card"); c.appendChild(el("div","who",(i+1)+". "+t)); c.appendChild(el("div","txt",d)); box.appendChild(c); });
+      openSheet("#ajudaSheet");
+    }
+    $("#ajudaOk").onclick=()=>{ ajMarcar(); closeSheets(); render(); window.scrollTo(0,0); };
+    if(!ajVisto()) setTimeout(()=>openAjuda(true),250);
 
     // quem vê esta viagem (administrador)
     const acSel=new Set(); let acShown=false;
