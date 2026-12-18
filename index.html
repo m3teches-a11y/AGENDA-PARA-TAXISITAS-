@@ -365,6 +365,10 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   </header>
   <div class="banner" id="roNote" hidden><p><strong>Modo consulta.</strong> Você vê a agenda, mas quem edita é o atendente ou o administrador.</p></div>
 
+  <div class="field donobox" id="donoBox" hidden>
+    <label for="donoSel">Agenda de</label>
+    <select id="donoSel"></select>
+  </div>
   <div class="viewtabs" role="group" aria-label="Ver a agenda por" id="viewTabs">
     <button type="button" data-view="dia" aria-pressed="true">Dia</button>
     <button type="button" data-view="semana" aria-pressed="false">Semana</button>
@@ -694,6 +698,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v11",d:"18/12/2026",t:["Cada usuário tem a sua própria agenda","Administrador troca de agenda pelo campo “Agenda de”"]},
     {v:"v10",d:"18/12/2026",t:["Lista de versões e novidades no menu","Nome do desenvolvedor no app"]},
     {v:"v9",d:"18/12/2026",t:["O app se atualiza sozinho ao abrir","Número da versão no menu"]},
     {v:"v8",d:"18/12/2026",t:["Rota até o passageiro: escolha entre Waze e Google Maps, para buscar e para deixar"]},
@@ -821,7 +826,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     }
     started=true;
     try{
-      const [a,b]=await Promise.all([sb.from("viagens").select("data"), sb.from("ocupacao").select("chave,data")]);
+      const [a,b]=await Promise.all([sb.from("viagens").select("data").eq("dono",me.id), sb.from("ocupacao").select("chave,data").eq("dono",me.id)]);
       if(a.error||b.error) throw (a.error||b.error);
       const initial={v:3,viagens:a.data.map(r=>r.data),ocup:Object.fromEntries(b.data.map(r=>[r.chave,r.data]))};
       hideAllScreens();
@@ -893,7 +898,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     function openLink(url){ const a=document.createElement("a"); a.href=url; a.target="_blank"; a.rel="noopener"; document.body.appendChild(a); a.click(); a.remove(); }
 
     // ---------- dados na nuvem (Supabase) ----------
-    const CAN = me.role==="admin" || me.role==="atendente";
+    const CAN = true; // cada usuário edita a própria agenda
+    let owner = me.id; // de quem é a agenda que está na tela
     let state = initial;
     let snapV=new Map(), snapO=new Map();
     function indexSnap(){
@@ -907,10 +913,10 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       if(!CAN) return;
       const upV=[],delV=[],upO=[],delO=[];
       const nowV=new Map(state.viagens.map(t=>[t.id,t]));
-      nowV.forEach((t,id)=>{ const s=JSON.stringify(t); if(snapV.get(id)!==s){ upV.push({id,data:t}); snapV.set(id,s); } });
+      nowV.forEach((t,id)=>{ const s=JSON.stringify(t); if(snapV.get(id)!==s){ upV.push({id,data:t,dono:owner}); snapV.set(id,s); } });
       [...snapV.keys()].forEach(id=>{ if(!nowV.has(id)){ delV.push(id); snapV.delete(id); } });
       Object.keys(state.ocup).forEach(k=>{ if(!Object.keys(state.ocup[k]).length) delete state.ocup[k]; });
-      Object.entries(state.ocup).forEach(([k,v])=>{ const s=JSON.stringify(v); if(snapO.get(k)!==s){ upO.push({chave:k,data:v}); snapO.set(k,s); } });
+      Object.entries(state.ocup).forEach(([k,v])=>{ const s=JSON.stringify(v); if(snapO.get(k)!==s){ upO.push({chave:k,data:v,dono:owner}); snapO.set(k,s); } });
       [...snapO.keys()].forEach(k=>{ if(!(k in state.ocup)){ delO.push(k); snapO.delete(k); } });
       if(!(upV.length||delV.length||upO.length||delO.length)) return;
       pending++;
@@ -927,8 +933,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     async function refresh(){
       if(pending>0||anySheetOpen()){ wantRefresh=true; return; }
       try{
-        const [a,b]=await Promise.all([sb.from("viagens").select("data"), sb.from("ocupacao").select("chave,data")]);
-        if(a.error||b.error||pending>0) return;
+        const o=owner; const [a,b]=await Promise.all([sb.from("viagens").select("data").eq("dono",o), sb.from("ocupacao").select("chave,data").eq("dono",o)]);
+        if(a.error||b.error||pending>0||o!==owner) return;
         state.viagens=a.data.map(r=>r.data); state.ocup=Object.fromEntries(b.data.map(r=>[r.chave,r.data]));
         indexSnap(); wantRefresh=false; render();
       }catch(e){}
@@ -1455,7 +1461,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       else if(w==="sair") signOut();
     }
     $("#mUsers").hidden = me.role!=="admin"; $("#verApp").textContent="Versão "+APP_VERSAO+" · novidades";
-    $("#roNote").hidden = CAN;
+    $("#roNote").hidden = true;
     $("#newBtn").parentElement.hidden = !CAN;
     $("#fixasNew").hidden = !CAN;
 
@@ -1596,14 +1602,11 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
           ["pendente","motorista","atendente","admin"].forEach(r=>{ const o=document.createElement("option"); o.value=r; o.textContent=ROLE_NOMES[r]; if(u.role===r) o.selected=true; sel.appendChild(o); });
           sel.onchange=async()=>{ const {error}=await sb.from("profiles").update({role:sel.value}).eq("id",u.id); if(error){ toast("Não consegui mudar"); sel.value=u.role; return; } u.role=sel.value; toast("Papel de "+(u.nome||u.email)+": "+ROLE_NOMES[u.role]); loadUsers(); };
           f.appendChild(sel); k.appendChild(f);
-          if(u.role==="motorista"){
-            const n=acc.filter(a=>a.user_id===u.id).length;
-            k.appendChild(el("div","mail",u.ver_tudo===false?"Vê só as viagens escolhidas ("+n+")":"Vê todas as viagens"));
-            k.appendChild(btn("",u.ver_tudo===false?"Passar a ver todas as viagens":"Passar a ver só as escolhidas",async()=>{
-              const nv=u.ver_tudo===false; const {error}=await sb.from("profiles").update({ver_tudo:nv}).eq("id",u.id);
-              if(error) return toast("Não consegui mudar. Rodou a atualização no Supabase?"); toast(nv?"Agora vê todas as viagens":"Agora vê só as escolhidas. Marque as viagens ao editar cada uma."); loadUsers();
-            }));
-          }
+          k.appendChild(el("div","mail",u.le_tudo?"Pode ler todas as agendas (só leitura)":"Vê só a própria agenda"));
+          k.appendChild(btn("",u.le_tudo?"Voltar a ver só a própria agenda":"Permitir ler todas as agendas (conta de backup)",async()=>{
+            const {error}=await sb.from("profiles").update({le_tudo:!u.le_tudo}).eq("id",u.id);
+            if(error) return toast("Não consegui mudar. Rodou a atualização 3 no Supabase?"); loadUsers();
+          }));
           k.appendChild(btn(u.ativo?"del":"okb",u.ativo?"Desativar acesso":"Reativar acesso",async()=>{ const {error}=await sb.from("profiles").update({ativo:!u.ativo}).eq("id",u.id); if(error) return toast("Não consegui mudar"); loadUsers(); }));
         } else k.appendChild(el("div","mail",ROLE_NOMES[u.role]));
         ul.appendChild(k);
@@ -1690,6 +1693,26 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     }
     $("#versOk").onclick=()=>{ closeSheets(); render(); };
 
+    // ---------- agenda de cada usuário (administrador troca aqui) ----------
+    async function carregarDe(id){
+      owner=id; clearTimeout(rt);
+      try{ await queue; }catch(e){}
+      const [a,b]=await Promise.all([sb.from("viagens").select("data").eq("dono",id), sb.from("ocupacao").select("chave,data").eq("dono",id)]);
+      if(a.error||b.error||id!==owner) return toast("Não consegui abrir essa agenda.");
+      state.viagens=a.data.map(r=>r.data); state.ocup=Object.fromEntries(b.data.map(r=>[r.chave,r.data]));
+      indexSnap(); confirmKey=null; render();
+    }
+    async function loadDonos(){
+      if(me.role!=="admin") return;
+      const {data,error}=await sb.from("profiles").select("id,nome,email,role,ativo").order("created_at",{ascending:true});
+      if(error||!data) return;
+      const lista=data.filter(u=>u.ativo&&u.role!=="pendente"); const sel=$("#donoSel"); sel.textContent="";
+      lista.forEach(u=>{ const o=document.createElement("option"); o.value=u.id; o.textContent=(u.id===me.id?"Minha agenda":(u.nome||u.email)+" ("+(ROLE_NOMES[u.role]||u.role)+")"); sel.appendChild(o); });
+      sel.value=owner; $("#donoBox").hidden=lista.length<2;
+    }
+    $("#donoSel").onchange=ev=>carregarDe(ev.target.value);
+    loadDonos();
+
     // ---------- como usar (aparece no primeiro acesso) ----------
     const AJ_EDIT=[
       ["Criar uma viagem","Toque no botão amarelo “+ Nova viagem”. Escolha de onde sai e para onde vai, o horário, o dia e quantas vagas tem o carro. Se a viagem se repete, escolha “Fixa, toda semana” e marque os dias."],
@@ -1701,8 +1724,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     ];
     const AJ_ADMIN=[
       ["Usuários (só administrador)","Menu → Usuários. Digite o e-mail da pessoa, escolha o papel e toque em Convidar. Quando ela criar a conta com esse e-mail, já entra liberada. Quem criar conta sem convite fica “Aguardando”, e você libera ali mesmo escolhendo o papel."],
-      ["Os papéis","Administrador faz tudo. Atendente cria e edita viagens e passageiros. Motorista só consulta. Para bloquear alguém, use “Desativar acesso”."],
-      ["Quem vê cada viagem","Para cada motorista, escolha “Ver só as escolhidas”. Daí, ao criar ou mudar uma viagem, marque quais motoristas podem ver. Quem está como “Vê todas” enxerga tudo."],
+      ["Os papéis","Administrador faz tudo e vê a agenda de qualquer usuário. Atendente e motorista têm a própria agenda e editam só ela. Para bloquear alguém, use “Desativar acesso”."],
+      ["Agenda de cada usuário","Cada usuário tem a sua agenda separada. No topo da Agenda, o campo “Agenda de” deixa você abrir a de qualquer pessoa e editar por ela. Para a conta de backup ler tudo, use Usuários → “Permitir ler todas as agendas”."],
       ["Sugestões e logo","Em Sugestões você aprova ou recusa o que os usuários pedem. Em Meu perfil e logo você troca a logo do app, que todos veem."]
     ];
     const AJ_MOT=[
@@ -1719,7 +1742,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     function ajudaItens(){
       if(me.role==="admin") return AJ_EDIT.concat(AJ_ADMIN,AJ_TODOS);
       if(me.role==="atendente") return AJ_EDIT.concat(AJ_TODOS);
-      return AJ_MOT.concat(AJ_TODOS);
+      return AJ_EDIT.concat(AJ_TODOS);
     }
     const AJ_KEY="agenda-ajuda-v1-"+me.id;
     function ajVisto(){ try{ return localStorage.getItem(AJ_KEY)==="1"; }catch(e){ return false; } }
@@ -1739,7 +1762,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     const acSel=new Set(); let acShown=false;
     function renderAcessos(tripId){
       acSel.clear(); const box=$("#acChips"); box.textContent="";
-      const restritos=me.role==="admin"?usuarios.filter(u=>u.role==="motorista"&&u.ativo&&u.ver_tudo===false):[];
+      const restritos=[];
       acShown=restritos.length>0; $("#acField").hidden=!acShown; if(!acShown) return;
       restritos.forEach(u=>{
         if(tripId&&acc.some(a=>a.user_id===u.id&&a.viagem_id===tripId)) acSel.add(u.id);
