@@ -233,6 +233,35 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
 .tag.st-feita{background:var(--fixa-bg);color:var(--fixa)}
 .secao{margin:10px 0 -4px;font-size:15px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .btn[disabled]{opacity:.55}
+.viewtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.viewtabs button{min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-weight:700;font-size:19px}
+.viewtabs button[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.navbox{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.navbox .calhead .month{font-size:19px}
+.wkday{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.wkday.today{border:3px solid var(--taxi)}
+.wkhead{width:100%;border:0;background:var(--seat);display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;text-align:left}
+.wkhead b{font-size:20px}
+.wkhead span{color:var(--muted);font-size:16px;font-weight:700}
+.wkrow{width:100%;border:0;border-top:1px solid var(--line);background:transparent;display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;padding:10px 14px;text-align:left;min-height:60px}
+.wkrow .hr{font-family:var(--f-num);font-weight:700;font-size:28px;line-height:1}
+.wkrow .rt{font-weight:700;font-size:18px;overflow-wrap:anywhere}
+.wkrow .pp{grid-column:2/-1;color:var(--muted);font-size:15px;overflow-wrap:anywhere}
+.wkempty{padding:12px 14px;color:var(--muted)}
+.mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.mgrid .mh{text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:4px 0}
+.mcell{border:1px solid var(--line);background:var(--surface);border-radius:10px;min-height:62px;padding:6px 0 4px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.mcell .dn{font-family:var(--f-num);font-weight:700;font-size:24px;line-height:1;font-variant-numeric:tabular-nums}
+.mcell .ct{min-height:20px;border-radius:10px;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mcell .ct.has{background:var(--taxi);color:var(--taxi-ink)}
+.mcell .ct.full{background:var(--ok);color:#fff}
+.mcell.today{border:3px solid var(--taxi)}
+.mcell.past .dn{color:var(--muted)}
+.mcell.sel{background:var(--fg)}
+.mcell.sel .dn{color:var(--bg)}
+.mvoid{min-height:62px}
+.bigbrand img.brandlogo{width:48px;height:48px}
+.chips.auto{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 .seat[disabled]{cursor:default}
 </style>
 </head>
@@ -311,6 +340,21 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   </header>
   <div class="banner" id="roNote" hidden><p><strong>Modo consulta.</strong> Você vê a agenda, mas quem edita é o atendente ou o administrador.</p></div>
 
+  <div class="viewtabs" role="group" aria-label="Ver a agenda por" id="viewTabs">
+    <button type="button" data-view="dia" aria-pressed="true">Dia</button>
+    <button type="button" data-view="semana" aria-pressed="false">Semana</button>
+    <button type="button" data-view="mes" aria-pressed="false">Mês</button>
+  </div>
+
+  <section class="navbox" id="navBox" hidden aria-label="Navegar">
+    <div class="calhead">
+      <button class="arrow" id="navPrev" type="button" aria-label="Anterior">‹</button>
+      <div class="month" id="navLabel"></div>
+      <button class="arrow" id="navNext" type="button" aria-label="Próximo">›</button>
+    </div>
+    <button class="todayBtn" id="navToday" type="button">Voltar para hoje</button>
+  </section>
+
   <section class="cal" aria-label="Agenda da semana">
     <div class="calhead">
       <button class="arrow" id="prevWeek" type="button" aria-label="Semana anterior">‹</button>
@@ -327,6 +371,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     <div class="summary" id="summary"></div>
   </div>
 
+  <div id="monthBox" hidden></div>
   <main id="list" class="list" aria-live="polite"></main>
 
   <div class="foot">
@@ -396,6 +441,11 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     <div class="field">
       <label for="t-valor">Preço por vaga <span class="hint">(se tiver)</span></label>
       <input id="t-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 120">
+    </div>
+
+    <div class="field" id="acField" hidden>
+      <span class="lbl" id="acLbl">Motoristas que veem esta viagem <span class="hint">(só os marcados como “vê só as escolhidas”)</span></span>
+      <div class="chips auto" role="group" aria-labelledby="acLbl" id="acChips"></div>
     </div>
 
     <p class="err" id="tripErr" hidden></p>
@@ -493,6 +543,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   <div class="inner">
     <h2 id="perfilTitle">Meu perfil</h2>
     <p class="sub" id="perfilMail"></p>
+    <div class="secao" style="margin-bottom:-6px">Sua logo (só você vê)</div>
     <div class="logobox">
       <img id="perfilLogo" alt="Sua logo" hidden><span class="ph checker" id="perfilPh"></span>
       <div class="actions">
@@ -500,6 +551,18 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
         <input id="logoFile" type="file" accept="image/*" hidden>
         <button class="btn del" id="logoDel" type="button">Tirar logo</button>
       </div>
+    </div>
+    <div id="appLogoBox" hidden>
+      <div class="secao" style="margin-bottom:8px">Logo do app (todos veem)</div>
+      <div class="logobox">
+        <img id="appLogoImg" alt="Logo do app" hidden><span class="ph checker" id="appLogoPh"></span>
+        <div class="actions">
+          <label class="btn" for="appLogoFile">Escolher logo do app</label>
+          <input id="appLogoFile" type="file" accept="image/*" hidden>
+          <button class="btn del" id="appLogoDel" type="button">Tirar logo do app</button>
+        </div>
+      </div>
+      <p class="sub" style="margin-top:8px">Aparece na tela de entrada e para quem ainda não colocou uma logo própria.</p>
     </div>
     <div class="field">
       <label for="pf-nome">Seu nome</label>
@@ -569,6 +632,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_URL = "https://aillyaxcmqnvcmqkegpm.supabase.co";
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
+  let appLogo = null;
   const ROLE_LABEL = {admin:"Administrador",atendente:"Atendente",motorista:"Motorista",pendente:"Aguardando aprovação"};
 
   if(!window.supabase){ document.body.innerHTML='<p style="padding:24px;font:19px sans-serif">Não consegui abrir o app. Confira a internet e atualize a página.</p>'; return; }
@@ -641,6 +705,14 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     say("#recErr",""); history.replaceState(null,"",location.pathname); await gate();
   });
 
+  function paintBrand(){
+    document.querySelectorAll(".bigbrand").forEach(b=>{
+      let img=b.querySelector("img.brandlogo"); const ck=b.querySelector(".checker");
+      if(appLogo){ if(!img){ img=document.createElement("img"); img.className="brandlogo"; img.alt=""; b.insertBefore(img,b.firstChild); } img.src=appLogo; if(ck) ck.hidden=true; }
+      else { if(img) img.remove(); if(ck) ck.hidden=false; }
+    });
+  }
+
   // ---------- porteiro ----------
   let started=false, pendTimer=null, recovering=false;
   async function signOut(){ try{ await sb.auth.signOut(); }catch(e){} location.reload(); }
@@ -694,6 +766,10 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   (async function init(){
     setMode("login");
     if(/type=recovery/.test(location.hash+location.search)) recovering=true;
+    try{
+      const {data:cfg}=await sb.from("config").select("valor").eq("chave","logo_app").maybeSingle();
+      if(cfg&&cfg.valor){ appLogo=cfg.valor; paintBrand(); }
+    }catch(e){}
     await new Promise(r=>setTimeout(r,60));
     if(!recovering) await gate();
   })();
@@ -768,6 +844,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
         if(upO.length) await run(sb.from("ocupacao").upsert(upO));
         if(delO.length) await run(sb.from("ocupacao").delete().in("chave",delO));
         if(delV.length) await run(sb.from("viagens").delete().in("id",delV));
+        if(delV.length&&me.role==="admin"){ await sb.from("acessos").delete().in("viagem_id",delV); acc=acc.filter(a=>!delV.includes(a.viagem_id)); }
       }).catch(()=>{ toast("Não consegui salvar. Confira a internet."); wantRefresh=true; })
         .finally(()=>{ pending--; if(!pending) refreshSoon(); });
     }
@@ -951,7 +1028,75 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       $("#todayBtn").hidden = selected===t && weekStart===mondayOf(t);
     }
 
+    let view="dia", monthStart=selected.slice(0,8)+"01";
+    function shiftMonth(d,n){ const x=parse(d); x.setDate(1); x.setMonth(x.getMonth()+n); return iso(x); }
+    function daySum(d){ let occ=0,tot=0; const tr=tripsOn(d); tr.forEach(t=>{ tot+=t.vagas; occ+=seatsOf(t,d).filter(s=>s.p).length; }); return {occ,tot,n:tr.length}; }
+    function goDay(d){ selected=d; weekStart=mondayOf(d); view="dia"; confirmKey=null; render(); window.scrollTo(0,0); }
+    function renderSemana(){
+      const fim=shift(weekStart,6), a=parse(weekStart), b=parse(fim);
+      $("#navLabel").textContent=ddmm(weekStart)+" – "+ddmm(fim)+" · "+MESES[b.getMonth()]+" "+b.getFullYear();
+      $("#navToday").hidden = weekStart===mondayOf(today());
+      const list=$("#list"); list.textContent="";
+      for(let i=0;i<7;i++){
+        const d=shift(weekStart,i), sm=daySum(d);
+        const box=el("section","wkday"+(d===today()?" today":""));
+        const h=el("button","wkhead"); h.type="button"; h.onclick=()=>goDay(d);
+        h.appendChild(el("b",null,dayName(d)));
+        h.appendChild(el("span",null,sm.n?(sm.n===1?"1 viagem":sm.n+" viagens")+" · "+sm.occ+"/"+sm.tot+" vagas":"sem viagem"));
+        box.appendChild(h);
+        tripsOn(d).forEach(t=>{
+          const seats=seatsOf(t,d), occ=seats.filter(x=>x.p).length;
+          const r=el("button","wkrow"); r.type="button"; r.onclick=()=>goDay(d);
+          r.appendChild(el("span","hr",t.hora)); r.appendChild(el("span","rt",routeName(t)));
+          r.appendChild(el("span","tag "+(occ===t.vagas?"full":"free"),occ+"/"+t.vagas));
+          const nomes=seats.filter(x=>x.p).map(x=>x.p.nome.split(" ")[0]).join(", ");
+          if(nomes) r.appendChild(el("span","pp",nomes));
+          box.appendChild(r);
+        });
+        list.appendChild(box);
+      }
+    }
+    function renderMes(){
+      const m=parse(monthStart);
+      $("#navLabel").textContent=MESES[m.getMonth()]+" "+m.getFullYear();
+      $("#navToday").hidden = monthStart===today().slice(0,8)+"01";
+      const box=$("#monthBox"); box.textContent="";
+      const g=el("div","mgrid");
+      ORDEM.forEach(d=>g.appendChild(el("div","mh",CURTO[d])));
+      const lead=(wday(monthStart)+6)%7; for(let i=0;i<lead;i++) g.appendChild(el("div","mvoid"));
+      const dias=new Date(m.getFullYear(),m.getMonth()+1,0).getDate(); let nv=0,po=0,pt=0;
+      for(let n=1;n<=dias;n++){
+        const d=monthStart.slice(0,8)+String(n).padStart(2,"0"), sm=daySum(d); nv+=sm.n; po+=sm.occ; pt+=sm.tot;
+        const c=el("button","mcell"+(d===today()?" today":"")+(d<today()?" past":"")+(d===selected?" sel":"")); c.type="button";
+        c.setAttribute("aria-label",longDate(d)+(sm.n?", "+sm.n+(sm.n===1?" viagem, ":" viagens, ")+sm.occ+" de "+sm.tot+" vagas ocupadas":", sem viagem"));
+        c.appendChild(el("span","dn",String(n)));
+        c.appendChild(el("span","ct"+(sm.tot?(sm.occ===sm.tot?" full":" has"):""),sm.tot?sm.occ+"/"+sm.tot:""));
+        c.onclick=()=>goDay(d); g.appendChild(c);
+      }
+      box.appendChild(g);
+      box.appendChild(el("p","callegend","Número embaixo do dia: vagas ocupadas / vagas no total"));
+      box.appendChild(el("div","summary","No mês: "+(nv?nv+(nv===1?" viagem":" viagens")+" · "+po+"/"+pt+" vagas ocupadas":"nenhuma viagem")));
+    }
+    function chrome(){
+      document.querySelectorAll("#viewTabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===view)));
+      document.querySelector(".cal").hidden=view!=="dia"; document.querySelector(".dayhead").hidden=view!=="dia";
+      $("#navBox").hidden=view==="dia"; $("#monthBox").hidden=view!=="mes"; $("#list").hidden=view==="mes";
+    }
+    document.querySelectorAll("#viewTabs button").forEach(b=>b.onclick=()=>{
+      view=b.dataset.view; confirmKey=null;
+      if(view==="semana") weekStart=mondayOf(selected); if(view==="mes") monthStart=selected.slice(0,8)+"01";
+      render();
+    });
+    $("#navPrev").onclick=()=>{ if(view==="semana"){ weekStart=shift(weekStart,-7); selected=weekStart; } else monthStart=shiftMonth(monthStart,-1); render(); };
+    $("#navNext").onclick=()=>{ if(view==="semana"){ weekStart=shift(weekStart,7); selected=weekStart; } else monthStart=shiftMonth(monthStart,1); render(); };
+    $("#navToday").onclick=()=>{ selected=today(); weekStart=mondayOf(selected); monthStart=selected.slice(0,8)+"01"; render(); };
+
     function render(){
+      chrome();
+      const nf0=state.viagens.filter(t=>isFixa(t)&&(!t.fim||t.fim>=today())).length;
+      $("#fixasBtn").textContent=nf0?"Ver viagens fixas ("+nf0+")":"Ver viagens fixas";
+      if(view==="semana"){ renderSemana(); return; }
+      if(view==="mes"){ renderMes(); return; }
       renderWeek();
       const isT=selected===today(), isA=selected===addDays(1);
       $("#dayTitle").textContent=(isT?"Hoje, ":isA?"Amanhã, ":"")+(isT||isA?longDate(selected):cap(longDate(selected)));
@@ -1119,8 +1264,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       if(t&&isFixa(t)){ setRep("fixa"); wdSel=t.dias.slice(); setDate(base); }
       else if(t){ setRep("uma"); wdSel=[wday(t.data)]; setDate(t.data); }
       else { setRep(startRep||"uma"); wdSel=[wday(base)]; setDate(base); }
-      syncWd(); renderRoutes(); $("#tripErr").hidden=true;
-      openSheet("#tripSheet");
+        syncWd(); renderRoutes(); $("#tripErr").hidden=true; renderAcessos(t?t.id:null);
+        openSheet("#tripSheet");
     }
     $("#newBtn").onclick=()=>openTrip(null);
     $("#tripCancel").onclick=()=>{ closeSheets(); render(); };
@@ -1131,13 +1276,13 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       if(!de||!para) return fail("Escreva de onde sai e para onde vai.", de?"#t-para":"#t-de");
       if(!hora) return fail("Escolha o horário de saída.","#t-hora");
       const base={de,para,hora,vagas,valor:$("#t-valor").value.trim()};
-      const t0=today(); let goto;
+      const t0=today(); let goto; const novoId=uid(); let tid=editTrip?editTrip.id:novoId;
       if(rep==="fixa"){
         if(!wdSel.length) return fail("Toque nos dias da semana em que tem essa viagem.");
         if(editTrip&&isFixa(editTrip)){ Object.assign(editTrip,base,{dias:wdSel.slice()}); delete editTrip.ex; }
         else if(editTrip){ // avulsa virando fixa: mantém passageiros daquele dia
           Object.assign(editTrip,base,{dias:wdSel.slice(),inicio:editTrip.data<t0?editTrip.data:t0,fim:null,pula:{},fixos:{}}); delete editTrip.data; delete editTrip.ex;
-        } else state.viagens.push(Object.assign({id:uid(),dias:wdSel.slice(),inicio:t0,fim:null,pula:{},fixos:{}},base));
+        } else { tid=novoId; state.viagens.push(Object.assign({id:novoId,dias:wdSel.slice(),inicio:t0,fim:null,pula:{},fixos:{}},base)); }
         for(let i=0;i<7;i++){ const d=addDays(i); if(wdSel.includes(wday(d))){ goto=d; break; } }
         toast("Viagem fixa salva: "+daysText(wdSel).toLowerCase()+" às "+hora);
       } else {
@@ -1148,11 +1293,11 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
           Object.assign(editTrip,base,{data}); delete editTrip.ex;
         } else {
           if(editTrip) stopFixa(editTrip,t0);
-          state.viagens.push(Object.assign({id:uid(),data},base));
+          tid=novoId; state.viagens.push(Object.assign({id:novoId,data},base));
         }
         goto=data; toast("Viagem salva: "+dayName(data).toLowerCase()+" às "+hora);
       }
-      save(); closeSheets();
+      save(); if(acShown) saveAcessos(tid); closeSheets();
       if(goto){ selected=goto; weekStart=mondayOf(goto); }
       render(); window.scrollTo(0,0);
     });
@@ -1225,10 +1370,10 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
 
     function paintMe(){
       $("#meNome").textContent=me.nome||me.email; $("#meRole").textContent=ROLE_NOMES[me.role]||me.role;
-      const has=!!me.logo_url;
-      [["#meLogo","#mePh"],["#brandLogo","#brandChecker"],["#perfilLogo","#perfilPh"]].forEach(([i,p])=>{
-        const img=$(i), ph=$(p); img.hidden=!has; ph.hidden=has; if(has) img.src=me.logo_url; else img.removeAttribute("src");
-      });
+      const pintar=(i,p,url)=>{ const img=$(i), ph=$(p); img.hidden=!url; ph.hidden=!!url; if(url) img.src=url; else img.removeAttribute("src"); };
+      pintar("#meLogo","#mePh",me.logo_url||appLogo); pintar("#brandLogo","#brandChecker",me.logo_url||appLogo);
+      pintar("#perfilLogo","#perfilPh",me.logo_url); pintar("#appLogoImg","#appLogoPh",appLogo);
+      $("#appLogoBox").hidden=me.role!=="admin";
     }
     paintMe();
     function unpaintErr(){ const e=$("#pfErr"); e.hidden=true; }
@@ -1331,11 +1476,11 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     });
     function syncIv(){ ivBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.r===ivRole))); }
     syncIv();
-    let usuarios=[], convites=[];
+    let usuarios=[], convites=[], acc=[];
     async function openUsers(){ $("#iv-email").value=""; $("#ivErr").hidden=true; openSheet("#usersSheet"); await loadUsers(); }
     async function loadUsers(){
-      const [u,c]=await Promise.all([sb.from("profiles").select("*").order("created_at",{ascending:true}), sb.from("convites").select("*").order("created_at",{ascending:false})]);
-      usuarios=u.error?[]:u.data; convites=c.error?[]:c.data; renderUsers();
+      const [u,c,ac]=await Promise.all([sb.from("profiles").select("*").order("created_at",{ascending:true}), sb.from("convites").select("*").order("created_at",{ascending:false}), sb.from("acessos").select("*")]);
+      usuarios=u.error?[]:u.data; convites=c.error?[]:c.data; acc=ac.error?[]:ac.data; renderUsers();
       const n=usuarios.filter(x=>x.role==="pendente"&&x.ativo).length; const t=$("#mUsersN"); t.hidden=!n; t.textContent=n+(n===1?" novo":" novos");
     }
     function renderUsers(){
@@ -1360,6 +1505,14 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
           ["pendente","motorista","atendente","admin"].forEach(r=>{ const o=document.createElement("option"); o.value=r; o.textContent=ROLE_NOMES[r]; if(u.role===r) o.selected=true; sel.appendChild(o); });
           sel.onchange=async()=>{ const {error}=await sb.from("profiles").update({role:sel.value}).eq("id",u.id); if(error){ toast("Não consegui mudar"); sel.value=u.role; return; } u.role=sel.value; toast("Papel de "+(u.nome||u.email)+": "+ROLE_NOMES[u.role]); loadUsers(); };
           f.appendChild(sel); k.appendChild(f);
+          if(u.role==="motorista"){
+            const n=acc.filter(a=>a.user_id===u.id).length;
+            k.appendChild(el("div","mail",u.ver_tudo===false?"Vê só as viagens escolhidas ("+n+")":"Vê todas as viagens"));
+            k.appendChild(btn("",u.ver_tudo===false?"Passar a ver todas as viagens":"Passar a ver só as escolhidas",async()=>{
+              const nv=u.ver_tudo===false; const {error}=await sb.from("profiles").update({ver_tudo:nv}).eq("id",u.id);
+              if(error) return toast("Não consegui mudar. Rodou a atualização no Supabase?"); toast(nv?"Agora vê todas as viagens":"Agora vê só as escolhidas. Marque as viagens ao editar cada uma."); loadUsers();
+            }));
+          }
           k.appendChild(btn(u.ativo?"del":"okb",u.ativo?"Desativar acesso":"Reativar acesso",async()=>{ const {error}=await sb.from("profiles").update({ativo:!u.ativo}).eq("id",u.id); if(error) return toast("Não consegui mudar"); loadUsers(); }));
         } else k.appendChild(el("div","mail",ROLE_NOMES[u.role]));
         ul.appendChild(k);
@@ -1376,6 +1529,46 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     });
     $("#usersBack").onclick=()=>{ closeSheets(); render(); };
     if(me.role==="admin") loadUsers();
+
+    // quem vê esta viagem (administrador)
+    const acSel=new Set(); let acShown=false;
+    function renderAcessos(tripId){
+      acSel.clear(); const box=$("#acChips"); box.textContent="";
+      const restritos=me.role==="admin"?usuarios.filter(u=>u.role==="motorista"&&u.ativo&&u.ver_tudo===false):[];
+      acShown=restritos.length>0; $("#acField").hidden=!acShown; if(!acShown) return;
+      restritos.forEach(u=>{
+        if(tripId&&acc.some(a=>a.user_id===u.id&&a.viagem_id===tripId)) acSel.add(u.id);
+        const b=el("button",null,u.nome||u.email); b.type="button";
+        const sync=()=>b.setAttribute("aria-pressed",String(acSel.has(u.id)));
+        b.onclick=()=>{ if(acSel.has(u.id)) acSel.delete(u.id); else acSel.add(u.id); sync(); }; sync(); box.appendChild(b);
+      });
+    }
+    async function saveAcessos(tid){
+      const sel=[...acSel], cur=acc.filter(a=>a.viagem_id===tid).map(a=>a.user_id);
+      const add=sel.filter(u=>!cur.includes(u)), del=cur.filter(u=>!sel.includes(u));
+      acc=acc.filter(a=>!(a.viagem_id===tid&&del.includes(a.user_id))).concat(add.map(u=>({user_id:u,viagem_id:tid})));
+      if(del.length) await sb.from("acessos").delete().eq("viagem_id",tid).in("user_id",del);
+      if(add.length){ const {error}=await sb.from("acessos").insert(add.map(u=>({user_id:u,viagem_id:tid}))); if(error) toast("Não consegui definir quem vê a viagem."); }
+    }
+
+    // logo do app (administrador)
+    $("#appLogoFile").onchange=async ev=>{
+      const f=ev.target.files[0]; ev.target.value=""; if(!f) return;
+      if(!/^image\//.test(f.type)) return pfFail("Escolha uma imagem (PNG ou JPG).");
+      try{
+        const blob=await reduzir(f);
+        const up=await sb.storage.from("logos").upload("app/logo.png",blob,{upsert:true,contentType:"image/png",cacheControl:"3600"}); if(up.error) throw up.error;
+        const url=sb.storage.from("logos").getPublicUrl("app/logo.png").data.publicUrl+"?v="+Date.now();
+        const {error}=await sb.from("config").upsert({chave:"logo_app",valor:url}); if(error) throw error;
+        appLogo=url; unpaintErr(); paintMe(); toast("Logo do app salva");
+      }catch(e){ pfFail("Não consegui enviar a logo do app. Rodou a atualização no Supabase?"); }
+    };
+    $("#appLogoDel").onclick=async()=>{
+      if(!appLogo) return;
+      await sb.storage.from("logos").remove(["app/logo.png"]);
+      const {error}=await sb.from("config").upsert({chave:"logo_app",valor:null});
+      if(error) return pfFail("Não consegui tirar a logo do app."); appLogo=null; paintMe(); toast("Logo do app removida");
+    };
 
     render();
     startSync();
