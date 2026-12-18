@@ -626,6 +626,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     <div class="chips auto" role="group" aria-label="Atalhos de data" id="agChips"></div>
     <div class="field"><label for="agData">Data</label><input type="date" id="agData"></div>
     <p class="sub" id="agDia"></p>
+    <div class="secao" id="agMinha" style="margin:14px 0 6px" hidden></div>
     <div class="list" id="agLista"></div>
     <div class="list" id="agOutros"></div>
     <div class="formbtns" style="grid-template-columns:1fr"><button type="button" class="btn" id="agNo">Voltar</button></div>
@@ -729,7 +730,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
-    {v:"v17",d:"18/12/2026",t:["Em “Agendar cliente”, também aparecem as viagens e vagas dos outros usuários que você tem acesso"]},
+    {v:"v17",d:"18/12/2026",t:["Viagem cheia continua aparecendo, com a marca CHEIA e todas as vagas listadas","Em “Agendar cliente”, também aparecem as viagens e vagas dos outros usuários que você tem acesso"]},
     {v:"v16",d:"18/12/2026",t:["Botão “Agendar cliente”: escolhe a data, vê as viagens e vagas livres do dia e já ocupa a vaga"]},
     {v:"v15",d:"18/12/2026",t:["Mensagens de WhatsApp mais organizadas: lista de passageiros e agenda dos 7 dias, separadas por dia, viagem e passageiro"]},
     {v:"v14",d:"18/12/2026",t:["Botão “Passar para outro usuário” em cada passageiro: escolhe o usuário e toca na vaga livre dele"]},
@@ -1765,21 +1766,26 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       $("#agData").min=today(); if(!$("#agData").value||$("#agData").value<today()) $("#agData").value=selected>=today()?selected:today();
       agRender(); openSheet("#agSheet");
     }
+    function agCard(t,d,onFree){
+      const seats=seatsOf(t,d), occ=seats.filter(x=>x.p).length, cheia=occ===seats.length;
+      const c=el("article","card"); const h=el("div","tags");
+      h.appendChild(el("span","tag "+(cheia?"nx":"ok"),t.hora)); h.appendChild(el("span","tag "+(cheia?"nx":"free"),cheia?"CHEIA":(seats.length-occ)+(seats.length-occ===1?" vaga livre":" vagas livres")));
+      h.appendChild(el("span","mail",routeName(t)+" · "+occ+"/"+seats.length)); c.appendChild(h);
+      const g=el("div","txt"); g.style.cssText="display:grid;gap:4px;margin:6px 0";
+      seats.forEach(x=>{ const l=el("div",null,x.n+". "+(x.p?x.p.nome:"livre")); l.style.cssText=x.p?"font-weight:700":"color:var(--muted)"; g.appendChild(l); });
+      c.appendChild(g);
+      const free=seats.filter(x=>!x.p);
+      if(free.length){ const r=el("div","actions"); free.forEach(x=>r.appendChild(btn("wa","Ocupar vaga "+x.n,()=>onFree(x.n)))); c.appendChild(r); }
+      return c;
+    }
     function agRender(){
       const d=$("#agData").value, box=$("#agLista"); box.textContent="";
       if(!d){ $("#agDia").textContent=""; return; }
       const ts=tripsOn(d).filter(t=>!t.ex);
       const tot=ts.reduce((a,t)=>a+seatsOf(t,d).filter(x=>!x.p).length,0);
+      $("#agMinha").hidden=false; $("#agMinha").textContent="Minha agenda";
       $("#agDia").textContent=cap(longDate(d))+" · "+(ts.length?ts.length+(ts.length===1?" viagem":" viagens")+" agendada"+(ts.length===1?"":"s")+" · "+tot+(tot===1?" vaga livre":" vagas livres"):"nenhuma viagem agendada ainda");
-      ts.forEach(t=>{
-        const seats=seatsOf(t,d), occ=seats.filter(x=>x.p).length;
-        const c=el("article","card"); const h=el("div","tags"); h.appendChild(el("span","tag "+(occ===seats.length?"nx":"ok"),t.hora)); h.appendChild(el("span","mail",routeName(t)+" · "+occ+"/"+seats.length+" vagas")); c.appendChild(h);
-        const nomes=seats.filter(x=>x.p).map(x=>x.p.nome); if(nomes.length) c.appendChild(el("div","txt","Já agendados: "+nomes.join(", ")));
-        const free=seats.filter(x=>!x.p);
-        if(!free.length) c.appendChild(el("div","txt","Viagem cheia."));
-        else { const r=el("div","actions"); free.forEach(x=>r.appendChild(btn("wa","Ocupar vaga "+x.n,()=>{ selected=d; weekStart=mondayOf(d); view="dia"; closeSheets(); render(); openPax(t.id,d,x.n,false); }))); c.appendChild(r); }
-        box.appendChild(c);
-      });
+      ts.forEach(t=>box.appendChild(agCard(t,d,n=>{ selected=d; weekStart=mondayOf(d); view="dia"; closeSheets(); render(); openPax(t.id,d,n,false); })));
       agOutros(d,++agTok);
       if(!ts.length){ const r=el("div","actions"); r.appendChild(btn("fixa wide","Criar viagem neste dia",()=>{ selected=d; weekStart=mondayOf(d); view="dia"; render(); openTrip(null); })); box.appendChild(r); }
     }
@@ -1795,17 +1801,9 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
         state.viagens=a.data.filter(r=>r.dono===u.id).map(r=>r.data);
         state.ocup=Object.fromEntries(b.data.filter(r=>r.dono===u.id).map(r=>[r.chave,r.data]));
         const ts=tripsOn(d).filter(t=>!t.ex);
-        if(!ts.length) return;
         const sec=el("div","secao","Agenda de "+(u.nome||u.email)); sec.style.margin="14px 0 6px"; box.appendChild(sec);
-        ts.forEach(t=>{
-          const seats=seatsOf(t,d), occ=seats.filter(x=>x.p).length;
-          const c=el("article","card"); const h=el("div","tags"); h.appendChild(el("span","tag "+(occ===seats.length?"nx":"ok"),t.hora)); h.appendChild(el("span","mail",routeName(t)+" · "+occ+"/"+seats.length+" vagas")); c.appendChild(h);
-          const nomes=seats.filter(x=>x.p).map(x=>x.p.nome); if(nomes.length) c.appendChild(el("div","txt","Já agendados: "+nomes.join(", ")));
-          const free=seats.filter(x=>!x.p);
-          if(!free.length) c.appendChild(el("div","txt","Viagem cheia."));
-          else { const r=el("div","actions"); free.forEach(x=>r.appendChild(btn("wa","Ocupar vaga "+x.n,async()=>{ closeSheets(); await carregarDe(u.id); syncDonos(u.id); selected=d; weekStart=mondayOf(d); view="dia"; render(); openPax(t.id,d,x.n,false); }))); c.appendChild(r); }
-          box.appendChild(c);
-        });
+        if(!ts.length){ box.appendChild(el("p","sub","Sem viagens neste dia.")); return; }
+        ts.forEach(t=>box.appendChild(agCard(t,d,async n=>{ closeSheets(); await carregarDe(u.id); syncDonos(u.id); selected=d; weekStart=mondayOf(d); view="dia"; render(); openPax(t.id,d,n,false); })));
       });
       state.viagens=sv; state.ocup=so;
     }
