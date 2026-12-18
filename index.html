@@ -198,6 +198,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
 .mitem svg{width:26px;height:26px;flex:none}
 .mitem.sair{color:var(--danger);margin-top:auto}
 .msep{height:1px;background:var(--line);margin:6px 0}
+.verapp{margin:auto 0 0;padding:0 12px;color:var(--muted);font-size:14px}
+.verapp + .mitem.sair{margin-top:0}
 .tema{padding:6px 12px 4px}
 .tema .lb{display:flex;align-items:center;gap:14px;font-size:20px;font-weight:700;margin-bottom:8px}
 .tema .lb svg{width:26px;height:26px;flex:none}
@@ -350,6 +352,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       <button type="button" data-tema="escuro" aria-pressed="false">Escuro</button>
     </div>
   </div>
+  <p class="verapp" id="verApp"></p>
   <button class="mitem sair" type="button" data-go="sair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>Sair</button>
 </nav>
 <div class="wrap">
@@ -676,13 +679,17 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_URL = "https://aillyaxcmqnvcmqkegpm.supabase.co";
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
-  let appLogo = null; const LOGO_PADRAO = "logo.png";
+  let appLogo = null; const LOGO_PADRAO = "logo.png"; const APP_VERSAO = "v9 · 18/12/2026";
   const ROLE_LABEL = {admin:"Administrador",atendente:"Atendente",motorista:"Motorista",pendente:"Aguardando aprovação"};
 
   if(!window.supabase){ document.body.innerHTML='<p style="padding:24px;font:19px sans-serif">Não consegui abrir o app. Confira a internet e atualize a página.</p>'; return; }
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 
-  if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+  if("serviceWorker" in navigator && location.protocol==="https:") {
+    const tinha=!!navigator.serviceWorker.controller; let recarregou=false;
+    navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(tinha&&!recarregou){ recarregou=true; location.reload(); } });
+    navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ try{ r.update(); }catch(e){} }).catch(()=>{});
+  }
 
   function show(name){
     ["load","auth","rec","pend"].forEach(n=>{ $("#"+n+"Screen").hidden = n!==name; });
@@ -1420,7 +1427,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       else if(w==="users") openUsers();
       else if(w==="sair") signOut();
     }
-    $("#mUsers").hidden = me.role!=="admin";
+    $("#mUsers").hidden = me.role!=="admin"; $("#verApp").textContent="Versão "+APP_VERSAO;
     $("#roNote").hidden = CAN;
     $("#newBtn").parentElement.hidden = !CAN;
     $("#fixasNew").hidden = !CAN;
