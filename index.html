@@ -702,6 +702,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v13",d:"18/12/2026",t:["Enviar confirmação também para passageiro sem telefone (o WhatsApp abre para escolher o contato)"]},
     {v:"v12",d:"18/12/2026",t:["Campo “Usuário” ao ocupar a vaga, para escolher de quem é a agenda","Atendente também abre a agenda de qualquer usuário"]},
     {v:"v11",d:"18/12/2026",t:["Cada usuário tem a sua própria agenda","Administrador troca de agenda pelo campo “Agenda de”"]},
     {v:"v10",d:"18/12/2026",t:["Lista de versões e novidades no menu","Nome do desenvolvedor no app"]},
@@ -1231,10 +1232,8 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       if(p.tel){
         a.appendChild(linkBtn("call","Ligar","tel:"+digits(p.tel),ICON.call));
         a.appendChild(linkBtn("wa","WhatsApp","https://wa.me/"+waNumber(p.tel),ICON.wa));
-        const msg=msgConfirmacao(t,cur.date,cur.n,p,s.fixo);
-        const cb=linkBtn("wa wide","Enviar confirmação da vaga","https://wa.me/"+waNumber(p.tel)+"?text="+encodeURIComponent(msg),ICON.wa);
-        a.appendChild(cb);
       }
+      a.appendChild(linkBtn("wa wide","Enviar confirmação da vaga",waLink(p.tel,msgConfirmacao(t,cur.date,cur.n,p,s.fixo)),ICON.wa));
       if(p.busca||p.deixa){
         a.appendChild(btn("fixa wide","Rota: abrir no Waze ou Maps",()=>{ rotaOpen=!rotaOpen; renderSeat(); },ICON_PIN));
         if(rotaOpen) a.appendChild(rotaPanel(t,p));
@@ -1311,7 +1310,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       setSeat(t,cur.date,cur.n,p,isFixa(t)?scope:"dia");
       if(t.ex) delete t.ex;
       save(); closeSheets(); render();
-      if(!paxEdit && p.tel) openConf(t,cur.date,cur.n,p,isFixa(t)&&scope==="sempre");
+      if(!paxEdit) openConf(t,cur.date,cur.n,p,isFixa(t)&&scope==="sempre");
       else toast(nome+" na vaga "+cur.n+(isFixa(t)&&scope==="sempre"?" toda semana":"")+(paxEdit?"":" · sem telefone, não dá para mandar confirmação"));
     });
 
@@ -1679,13 +1678,15 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       m+="\nQualquer mudança, é só me avisar. Obrigado!";
       return m;
     }
+    function waLink(tel,msg){ const n=tel?waNumber(tel):""; return "https://wa.me/"+n+"?text="+encodeURIComponent(msg); }
     function openConf(t,date,n,p,fixo){
       const msg=msgConfirmacao(t,date,n,p,fixo);
       $("#confTitle").textContent="Vaga ocupada!";
       $("#confSub").textContent=p.nome+" · vaga "+n+" · "+routeName(t)+" · "+cap(longDate(date))+" às "+t.hora;
       $("#confMsg").textContent=msg;
       const box=$("#confBtns"); box.textContent="";
-      box.appendChild(linkBtn("wafill wide","Enviar confirmação","https://wa.me/"+waNumber(p.tel)+"?text="+encodeURIComponent(msg),ICON.wa));
+      box.appendChild(linkBtn("wafill wide","Enviar confirmação",waLink(p.tel,msg),ICON.wa));
+      if(!p.tel){ const n2=el("p","sub","Sem telefone: o WhatsApp abre para você escolher o contato."); box.appendChild(n2); }
       $("#toast").hidden=true; openSheet("#confSheet");
     }
     $("#confNo").onclick=()=>{ closeSheets(); render(); };
