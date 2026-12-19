@@ -752,6 +752,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v22",d:"18/12/2026",t:["Na viagem aparece “Aguardando aprovação” com o nome do cliente que pediu a vaga"]},
     {v:"v21",d:"18/12/2026",t:["Cliente reabre o link e vê se o pedido está aguardando, confirmado ou recusado"]},
     {v:"v20",d:"18/12/2026",t:["Link para o cliente escolher o dia e pedir a vaga","Tela “Pedidos de clientes”: aprovar, recusar ou chamar no WhatsApp"]},
     {v:"v19",d:"18/12/2026",t:["Botão “Ver viagens fixas” removido"]},
@@ -963,7 +964,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
 
     // ---------- dados na nuvem (Supabase) ----------
     const CAN = true; // cada usuário edita a própria agenda
-    let owner = me.id, donosLista=[]; // de quem é a agenda que está na tela
+    let owner = me.id, donosLista=[], pedidos=[], pedTrips={}; // de quem é a agenda que está na tela
     let state = initial;
     let snapV=new Map(), snapO=new Map();
     function indexSnap(){
@@ -1119,6 +1120,14 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       if(money(t.valor)) tags.appendChild(el("span","tag free",fmtMoney(money(t.valor))+" a vaga"));
       if(t.ex) tags.appendChild(el("span","tag ex","Exemplo"));
       h.appendChild(tags); c.appendChild(h);
+      const aguard=pedidos.filter(x=>x.viagem_id===t.id&&x.data===date);
+      if(aguard.length){
+        const pb=el("div","pendbox"); pb.style.cssText="background:var(--note);border:2px solid var(--taxi);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:6px";
+        pb.appendChild(el("strong",null,"⏳ Aguardando aprovação ("+aguard.length+")"));
+        aguard.forEach(x=>pb.appendChild(el("div",null,x.nome+" · "+x.tel)));
+        pb.appendChild(btn("fixa wide","Ver e aprovar",()=>openPedidos()));
+        c.appendChild(pb);
+      }
 
       // carro: motorista + vaga 1 na frente, demais atrás de 3 em 3
       const car=el("div","car");
@@ -1838,7 +1847,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     $("#agData").onchange=agRender; $("#agBtn").onclick=openAg; $("#agNo").onclick=()=>{ closeSheets(); render(); };
 
     // ---------- pedidos de clientes (link público) ----------
-    let pedidos=[], pedTrips={};
+    let pedSig="";
     async function loadPedidos(){
       try{
         const r=await sb.from("pedidos").select("*").eq("status","novo").order("created_at",{ascending:true});
@@ -1846,6 +1855,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
         const ids=[...new Set(pedidos.map(x=>x.viagem_id))]; pedTrips={};
         if(ids.length){ const v=await sb.from("viagens").select("id,data").in("id",ids); if(!v.error) (v.data||[]).forEach(x=>pedTrips[x.id]=x.data); }
         const n=pedidos.length; const b=$("#mPedN"); b.hidden=!n; b.textContent=n+(n===1?" novo":" novos");
+        const sig=pedidos.map(x=>x.id).join(","); if(sig!==pedSig){ pedSig=sig; if(!document.querySelector(".sheet:not([hidden])")) render(); }
         if(!$("#pedSheet").hidden) renderPedidos();
       }catch(e){}
     }
