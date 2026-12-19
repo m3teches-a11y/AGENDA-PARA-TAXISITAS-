@@ -346,6 +346,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   <button class="mitem" type="button" data-go="users" id="mUsers" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Usuários<span class="tag nx" id="mUsersN" hidden style="margin-left:auto"></span></button>
   <button class="mitem" type="button" data-go="pedidos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Pedidos<span class="tag nx" id="mPedN" hidden style="margin-left:auto"></span></button>
   <button class="mitem" type="button" data-go="linkcli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Link para clientes</button>
+  <button class="mitem" type="button" data-go="avisos" id="mAvisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="mAvisosTxt">Avisos neste celular</span></button>
   <button class="mitem" type="button" data-go="ajuda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Como usar</button>
   <button class="mitem" type="button" data-go="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Meu perfil e logo</button>
   <div class="msep"></div>
@@ -752,6 +753,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
   const SUPABASE_KEY = "sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2";
   const $ = s => document.querySelector(s);
   let appLogo = null; const LOGO_PADRAO = "logo.png"; const VERSOES = [
+    {v:"v23",d:"18/12/2026",t:["Avisos no celular: novo pedido de vaga chega como notificação","Cliente pode pedir aviso quando o pedido for confirmado ou recusado"]},
     {v:"v22",d:"18/12/2026",t:["Na viagem aparece “Aguardando aprovação” com o nome do cliente que pediu a vaga"]},
     {v:"v21",d:"18/12/2026",t:["Cliente reabre o link e vê se o pedido está aguardando, confirmado ou recusado"]},
     {v:"v20",d:"18/12/2026",t:["Link para o cliente escolher o dia e pedir a vaga","Tela “Pedidos de clientes”: aprovar, recusar ou chamar no WhatsApp"]},
@@ -1545,6 +1547,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       else if(w==="fixas"){ confirmKey=null; renderFixas(); openSheet("#fixasSheet"); }
       else if(w==="sug") openSug();
       else if(w==="pedidos") openPedidos();
+      else if(w==="avisos") togglePush();
       else if(w==="linkcli") openLink2();
       else if(w==="ajuda") openAjuda(false);
       else if(w==="versoes") openVersoes();
@@ -1890,6 +1893,33 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
     $("#pedBack").onclick=()=>{ closeSheets(); render(); };
     loadPedidos(); setInterval(()=>{ if(!document.hidden) loadPedidos(); },30000);
 
+    // ---------- avisos no celular (push) ----------
+    const FN_PUSH=SUPABASE_URL+"/functions/v1/push";
+    const pushOk=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+    function b64ToArr(b){ const p="=".repeat((4-b.length%4)%4); const r=atob((b+p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from([...r].map(c=>c.charCodeAt(0))); }
+    async function pushSub(){ try{ const reg=await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); }catch(e){ return null; } }
+    async function pushLabel(){
+      const t=$("#mAvisosTxt"); if(!t) return;
+      if(!pushOk()){ t.textContent="Avisos neste celular"; return; }
+      const sub=await pushSub(); t.textContent=sub&&Notification.permission==="granted"?"Avisos: ligados":"Avisos: desligados";
+    }
+    async function togglePush(){
+      if(!pushOk()){ toast("Neste aparelho os avisos só funcionam com o app na tela inicial. No iPhone: Compartilhar → Adicionar à Tela de Início, e abra por lá."); return; }
+      try{
+        const atual=await pushSub();
+        if(atual){ await sb.rpc("push_cancelar",{p_endpoint:atual.endpoint}); await atual.unsubscribe(); await pushLabel(); toast("Avisos desligados neste celular"); return; }
+        const perm=await Notification.requestPermission();
+        if(perm!=="granted"){ toast("Você não permitiu os avisos. Libere nas configurações do celular."); return; }
+        const kr=await fetch(FN_PUSH,{method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY},body:JSON.stringify({acao:"chave"})}).then(r=>r.json());
+        const reg=await navigator.serviceWorker.ready;
+        const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToArr(kr.publica)});
+        const j=sub.toJSON(); const r=await sb.rpc("push_assinar",{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
+        if(r.error||r.data!=="ok") throw new Error("rpc");
+        await pushLabel(); toast("Avisos ligados! Você será avisado de pedidos novos.");
+      }catch(e){ toast("Não consegui ligar os avisos. Tente de novo."); }
+    }
+    pushLabel();
+
     // ---------- link para clientes ----------
     function openLink2(){
       const box=$("#lkList"); box.textContent="";
@@ -1958,6 +1988,7 @@ header.top{justify-content:flex-start;gap:12px;padding-top:calc(12px + env(safe-
       ["Colocar um passageiro","Toque numa vaga tracejada (livre). Escreva o nome, o telefone e onde buscar e deixar. Clientes antigos aparecem ao digitar o nome e o app preenche o resto. No Android, o botão “Buscar nos contatos do celular” puxa o nome e o telefone da sua agenda."],
       ["Agendar cliente para outro dia","Toque em “Agendar cliente”, escolha a data (ou um atalho como “Em 2 semanas”) e veja as viagens daquele dia, quem já está agendado e as vagas livres. Toque em “Ocupar vaga” para colocar o cliente. Se não houver viagem, toque em “Criar viagem neste dia”."],
       ["Link para o cliente","Menu → Link para clientes. Mande o link no WhatsApp. O cliente escolhe o dia e a viagem, preenche nome e telefone e envia. O pedido chega em Menu → Pedidos de clientes. Toque em “Aprovar e ocupar vaga” para colocar o cliente e já mandar a confirmação."],
+      ["Avisos no celular","Menu → Avisos neste celular liga a notificação de pedido novo. No iPhone, o app precisa estar instalado na tela inicial."],
       ["Pagamento","Toque na vaga ocupada e depois em “Marcar como pago”. Quem ainda não pagou fica com “Falta pagar”."],
       ["Liberar a vaga, mudar ou apagar","Na vaga: “Liberar a vaga” ou “Mudar dados”. Na viagem: “Mudar viagem” ou “Apagar”."],
       ["Mandar no WhatsApp","Cada viagem tem o botão “Mandar lista de passageiros”. Embaixo, “Mandar a agenda no WhatsApp” envia os próximos 7 dias. Ao ocupar uma vaga com telefone, o app oferece mandar a confirmação para o passageiro, com rota, dia, hora, vaga, onde buscar e valor."]

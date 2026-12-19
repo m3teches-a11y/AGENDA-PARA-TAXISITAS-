@@ -1,5 +1,5 @@
 // Guarda o "esqueleto" do app para abrir rápido. Os dados da agenda sempre vêm da internet.
-const CACHE = "agenda-taxi-v22";
+const CACHE = "agenda-taxi-v23";
 const ARQUIVOS = ["./", "index.html", "supabase.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "logo.png"];
 
 self.addEventListener("install", e => {
@@ -15,4 +15,20 @@ self.addEventListener("fetch", e => {
     fetch(r,{cache:"no-cache"}).then(res => { const copia = res.clone(); caches.open(CACHE).then(c => c.put(r, copia)); return res; })
       .catch(() => caches.match(r).then(m => m || caches.match("index.html")))
   );
+});
+
+// Avisos (notificações push)
+self.addEventListener("push", e => {
+  let d = {}; try { d = e.data.json(); } catch (_) {}
+  e.waitUntil(self.registration.showNotification(d.titulo || "Agenda do Táxi", {
+    body: d.texto || "", icon: "icon-192.png", badge: "icon-192.png", tag: d.tag || "agenda-taxi", renotify: true, data: { url: d.url || "./" }
+  }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const alvo = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(lista => {
+    for (const c of lista) { if (c.url.split("?")[0] === alvo.split("?")[0] && "focus" in c) return c.focus(); }
+    return clients.openWindow(alvo);
+  }));
 });

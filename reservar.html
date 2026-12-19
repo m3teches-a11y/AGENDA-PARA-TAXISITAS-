@@ -75,6 +75,8 @@ input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;backgr
 
   <section id="vOk" hidden>
     <div class="ok">Pedido enviado!<p id="okTxt"></p></div>
+    <button class="btn go" id="avisar" type="button" style="margin-bottom:10px" hidden>🔔 Avisar-me quando for confirmado</button>
+    <p class="meta" id="avisarMsg" hidden></p>
     <button class="btn" id="outro" type="button">Fazer outro pedido</button>
   </section>
 
@@ -93,6 +95,22 @@ input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;backgr
   var escolha=null, KEY="pedidos-"+u;
   function meusIds(){ try{ return JSON.parse(localStorage.getItem(KEY)||"[]"); }catch(e){ return []; } }
   function guardaId(id){ try{ var a=meusIds().filter(function(x){return x!==id;}); a.unshift(id); localStorage.setItem(KEY,JSON.stringify(a.slice(0,20))); }catch(e){} }
+  var FN="https://aillyaxcmqnvcmqkegpm.supabase.co/functions/v1/push", KEYPUB="sb_publishable_AnfHKcAOqvvXx4mEzmWhLQ_5lQalmB2", ultimoId="";
+  function pushOk(){ return "serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window; }
+  function b64ToArr(b){ var p="=".repeat((4-b.length%4)%4), r=atob((b+p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from(r.split("").map(function(c){return c.charCodeAt(0);})); }
+  function ligarAviso(id,msgEl,btnEl){
+    function msg(t){ msgEl.textContent=t; msgEl.hidden=false; }
+    if(!pushOk()){ msg(/iPhone|iPad/.test(navigator.userAgent)?"No iPhone, os avisos só funcionam se você tocar em Compartilhar → Adicionar à Tela de Início e abrir por lá. Ou abra este link de novo mais tarde.":"Este aparelho não aceita avisos. Abra este link de novo mais tarde para ver a resposta."); return; }
+    btnEl.disabled=true;
+    Notification.requestPermission().then(function(perm){
+      if(perm!=="granted"){ btnEl.disabled=false; msg("Você não permitiu os avisos. Abra este link de novo mais tarde para ver a resposta."); return; }
+      return fetch(FN,{method:"POST",headers:{"Content-Type":"application/json",apikey:KEYPUB},body:JSON.stringify({acao:"chave"})}).then(function(r){return r.json();}).then(function(k){
+        return navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToArr(k.publica)}); });
+      }).then(function(sub){ var j=sub.toJSON(); return sb.rpc("push_assinar_cliente",{p_pedido:id,p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth}); })
+      .then(function(r){ if(r.error||r.data!=="ok") throw new Error("x"); btnEl.hidden=true; msg("✅ Avisaremos neste celular quando o motorista responder."); });
+    }).catch(function(){ btnEl.disabled=false; msg("Não consegui ligar o aviso. Abra este link de novo mais tarde para ver a resposta."); });
+  }
+  if("serviceWorker" in navigator){ try{ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}); }catch(e){} }
   function pedidosStatus(){
     var ids=meusIds(); if(!ids.length){ $("#meus").hidden=true; return; }
     sb.rpc("status_pedidos",{p_ids:ids}).then(function(r){
@@ -103,7 +121,9 @@ input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;backgr
         t.appendChild(el("span","rota",dataTxt(p.data)+(p.hora?" às "+p.hora:"")));
         c.appendChild(t); c.appendChild(el("div","meta",(p.de||"?")+" → "+(p.para||"?")+" · "+p.nome));
         var st=p.status==="aprovado"?["aprovado","✅ Confirmado! Sua vaga está garantida."]:p.status==="recusado"?["recusado","Não foi possível. Escolha outra viagem ou fale com o motorista."]:["novo","⏳ Aguardando a confirmação do motorista."];
-        c.appendChild(el("span","st "+st[0],st[1])); box.appendChild(c);
+        c.appendChild(el("span","st "+st[0],st[1]));
+        if(p.status==="novo"&&pushOk()&&Notification.permission!=="denied"){ var ab=el("button","btn",""); ab.type="button"; ab.textContent="🔔 Avisar-me neste celular"; ab.style.cssText="margin-top:10px;min-height:46px;font-size:17px"; var am=el("p","meta",""); am.hidden=true; ab.onclick=function(){ ligarAviso(p.id,am,ab); }; c.appendChild(ab); c.appendChild(am); }
+        box.appendChild(c);
       });
       $("#meus").hidden=false;
     },function(){});
@@ -143,6 +163,7 @@ input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;backgr
     $("#fQuando").textContent=dataTxt(escolha.dia)+" às "+escolha.hora;
     $("#erro").hidden=true; show("vForm"); setTimeout(function(){$("#nome").focus();},50);
   }
+  $("#avisar").onclick=function(){ ligarAviso(ultimoId,$("#avisarMsg"),$("#avisar")); };
   $("#voltar").onclick=function(){ carregar(); };
   $("#outro").onclick=function(){ ["nome","tel","busca","deixa","obs"].forEach(function(i){$("#"+i).value="";}); carregar(); };
   var MSG={data_invalida:"Essa data não está disponível.",nome_invalido:"Escreva seu nome.",telefone_invalido:"Confira o telefone, com DDD.",texto_grande:"Algum texto ficou grande demais.",indisponivel:"Este link não está disponível.",viagem_invalida:"Essa viagem não está mais disponível.",lotada:"Essa viagem acabou de lotar. Escolha outra.",muitos_pedidos:"Você já tem pedidos aguardando. Espere o motorista responder."};
@@ -155,7 +176,8 @@ input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;backgr
     sb.rpc("pedir_vaga",{p_dono:u,p_viagem:escolha.id,p_data:escolha.dia,p_nome:nome,p_tel:tel,p_busca:$("#busca").value,p_deixa:$("#deixa").value,p_obs:$("#obs").value}).then(function(r){
       b.disabled=false; b.textContent="Enviar pedido";
       if(r.error||!(r.data==="ok"||String(r.data).indexOf("ok:")===0)){ e.textContent=MSG[r.data]||"Não consegui enviar. Confira a internet e tente de novo."; e.hidden=false; return; }
-      if(String(r.data).length>3) guardaId(String(r.data).slice(3));
+      if(String(r.data).length>3){ ultimoId=String(r.data).slice(3); guardaId(ultimoId); }
+      $("#avisar").hidden=!ultimoId; $("#avisar").disabled=false; $("#avisarMsg").hidden=true;
       $("#okTxt").textContent=dataTxt(escolha.dia)+" às "+escolha.hora+", "+(escolha.de||"?")+" → "+(escolha.para||"?")+". O motorista vai confirmar pelo seu WhatsApp. A vaga só é sua depois da confirmação. Você pode abrir este link de novo para ver se foi confirmado.";
       show("vOk");
     },function(){ b.disabled=false; b.textContent="Enviar pedido"; e.textContent="Não consegui enviar. Confira a internet e tente de novo."; e.hidden=false; });
