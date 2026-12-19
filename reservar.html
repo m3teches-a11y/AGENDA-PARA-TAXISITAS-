@@ -36,6 +36,8 @@ input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;backgr
 .err{background:var(--danger-bg);color:var(--danger);border-radius:12px;padding:12px 14px;margin:12px 0;font-weight:700}
 .ok{background:var(--ok-bg);color:var(--ok);border-radius:16px;padding:18px;margin:16px 0;font-weight:700}
 .ok p{margin:6px 0 0;font-weight:400;color:var(--fg)}
+.st{display:inline-block;border-radius:999px;padding:3px 12px;font-size:15px;font-weight:700}
+.st.novo{background:#FFF1C2;color:#6B4E00}.st.aprovado{background:var(--ok-bg);color:var(--ok)}.st.recusado{background:var(--danger-bg);color:var(--danger)}
 .vazio{color:var(--muted);text-align:center;padding:30px 0}
 .dev{text-align:center;color:var(--muted);font-size:14px;margin-top:28px}
 [hidden]{display:none!important}
@@ -46,6 +48,7 @@ input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;backgr
   <header><img src="logo.png" alt=""><div><h1>Reservar vaga</h1><p id="quem">Carregando…</p></div></header>
 
   <section id="vLista" hidden>
+    <div id="meus" hidden><h2 style="margin-top:4px">Seus pedidos</h2><div id="meusLista"></div></div>
     <p id="intro" style="margin:0 0 4px">Escolha o dia e a viagem. O motorista confirma o seu pedido pelo WhatsApp.</p>
     <div id="dias"></div>
     <p class="vazio" id="semViagens" hidden>Ainda não há viagens marcadas nos próximos dias. Fale com o motorista.</p>
@@ -87,7 +90,26 @@ input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;backgr
   var u=new URLSearchParams(location.search).get("u")||"";
   var $=function(s){return document.querySelector(s);};
   var DIAS=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
-  var escolha=null;
+  var escolha=null, KEY="pedidos-"+u;
+  function meusIds(){ try{ return JSON.parse(localStorage.getItem(KEY)||"[]"); }catch(e){ return []; } }
+  function guardaId(id){ try{ var a=meusIds().filter(function(x){return x!==id;}); a.unshift(id); localStorage.setItem(KEY,JSON.stringify(a.slice(0,20))); }catch(e){} }
+  function pedidosStatus(){
+    var ids=meusIds(); if(!ids.length){ $("#meus").hidden=true; return; }
+    sb.rpc("status_pedidos",{p_ids:ids}).then(function(r){
+      if(r.error||!r.data||!r.data.length){ $("#meus").hidden=true; return; }
+      var box=$("#meusLista"); box.textContent="";
+      r.data.forEach(function(p){
+        var c=el("div","card"); var t=el("div","top");
+        t.appendChild(el("span","rota",dataTxt(p.data)+(p.hora?" às "+p.hora:"")));
+        c.appendChild(t); c.appendChild(el("div","meta",(p.de||"?")+" → "+(p.para||"?")+" · "+p.nome));
+        var st=p.status==="aprovado"?["aprovado","✅ Confirmado! Sua vaga está garantida."]:p.status==="recusado"?["recusado","Não foi possível. Escolha outra viagem ou fale com o motorista."]:["novo","⏳ Aguardando a confirmação do motorista."];
+        c.appendChild(el("span","st "+st[0],st[1])); box.appendChild(c);
+      });
+      $("#meus").hidden=false;
+    },function(){});
+  }
+  setInterval(function(){ if(!document.hidden) pedidosStatus(); },20000);
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden) pedidosStatus(); });
   function show(id){["vLista","vForm","vOk","vErro"].forEach(function(x){$("#"+x).hidden=x!==id;}); window.scrollTo(0,0);}
   function el(t,c,x){var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e;}
   function dataTxt(d){var p=d.split("-"); var dt=new Date(+p[0],+p[1]-1,+p[2]); return DIAS[dt.getDay()]+", "+p[2]+"/"+p[1];}
@@ -113,7 +135,7 @@ input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;backgr
           c.appendChild(b); box.appendChild(c);
         });
       });
-      show("vLista");
+      show("vLista"); pedidosStatus();
     },function(){ $("#quem").textContent=""; show("vErro"); });
   }
   function abrirForm(){
@@ -132,8 +154,9 @@ input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;backgr
     var b=$("#enviar"); b.disabled=true; b.textContent="Enviando…";
     sb.rpc("pedir_vaga",{p_dono:u,p_viagem:escolha.id,p_data:escolha.dia,p_nome:nome,p_tel:tel,p_busca:$("#busca").value,p_deixa:$("#deixa").value,p_obs:$("#obs").value}).then(function(r){
       b.disabled=false; b.textContent="Enviar pedido";
-      if(r.error||r.data!=="ok"){ e.textContent=MSG[r.data]||"Não consegui enviar. Confira a internet e tente de novo."; e.hidden=false; return; }
-      $("#okTxt").textContent=dataTxt(escolha.dia)+" às "+escolha.hora+", "+(escolha.de||"?")+" → "+(escolha.para||"?")+". O motorista vai confirmar pelo seu WhatsApp. A vaga só é sua depois da confirmação.";
+      if(r.error||String(r.data).indexOf("ok:")!==0){ e.textContent=MSG[r.data]||"Não consegui enviar. Confira a internet e tente de novo."; e.hidden=false; return; }
+      guardaId(String(r.data).slice(3));
+      $("#okTxt").textContent=dataTxt(escolha.dia)+" às "+escolha.hora+", "+(escolha.de||"?")+" → "+(escolha.para||"?")+". O motorista vai confirmar pelo seu WhatsApp. A vaga só é sua depois da confirmação. Você pode abrir este link de novo para ver se foi confirmado.";
       show("vOk");
     },function(){ b.disabled=false; b.textContent="Enviar pedido"; e.textContent="Não consegui enviar. Confira a internet e tente de novo."; e.hidden=false; });
   });
