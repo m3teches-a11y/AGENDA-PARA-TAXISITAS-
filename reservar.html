@@ -154,8 +154,8 @@ input,textarea{width:100%;border:2px solid var(--line);border-radius:12px;backgr
     var b=$("#enviar"); b.disabled=true; b.textContent="Enviando…";
     sb.rpc("pedir_vaga",{p_dono:u,p_viagem:escolha.id,p_data:escolha.dia,p_nome:nome,p_tel:tel,p_busca:$("#busca").value,p_deixa:$("#deixa").value,p_obs:$("#obs").value}).then(function(r){
       b.disabled=false; b.textContent="Enviar pedido";
-      if(r.error||String(r.data).indexOf("ok:")!==0){ e.textContent=MSG[r.data]||"Não consegui enviar. Confira a internet e tente de novo."; e.hidden=false; return; }
-      guardaId(String(r.data).slice(3));
+      if(r.error||!(r.data==="ok"||String(r.data).indexOf("ok:")===0)){ e.textContent=MSG[r.data]||"Não consegui enviar. Confira a internet e tente de novo."; e.hidden=false; return; }
+      if(String(r.data).length>3) guardaId(String(r.data).slice(3));
       $("#okTxt").textContent=dataTxt(escolha.dia)+" às "+escolha.hora+", "+(escolha.de||"?")+" → "+(escolha.para||"?")+". O motorista vai confirmar pelo seu WhatsApp. A vaga só é sua depois da confirmação. Você pode abrir este link de novo para ver se foi confirmado.";
       show("vOk");
     },function(){ b.disabled=false; b.textContent="Enviar pedido"; e.textContent="Não consegui enviar. Confira a internet e tente de novo."; e.hidden=false; });
